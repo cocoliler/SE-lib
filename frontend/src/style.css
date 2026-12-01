@@ -492,3 +492,76 @@ button.note-remove { visibility: hidden; width: 24px; min-height: 24px; padding:
 }
 .backend-panel a { color: var(--accent-ink); }
 .backend-panel ol { margin: 8px 0 0; padding-inline-start: 22px; }
+
+/* 左栏计划流程条：步骤状态取代平铺按钮 */
+.backend-panel .backend-steps { margin: 6px 0 0; padding: 0; list-style: none; display: grid; }
+.backend-step { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 9px 0; }
+.backend-step + .backend-step { border-top: 1px dashed var(--line-soft); }
+.step-index {
+  width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: 50%; background: var(--surface);
+  color: var(--text-muted); font-size: 12px; font-weight: 650; line-height: 1;
+}
+.backend-step[data-state="done"] .step-index { background: var(--success-bg); border-color: var(--success); color: var(--success); }
+.backend-step[data-state="current"] .step-index { background: var(--primary); border-color: var(--primary); color: #fff; }
+.backend-step[data-state="idle"] .step-index { background: var(--surface-muted); }
+.backend-step[data-state="current"] .step-head strong { color: var(--accent-ink); }
+.backend-step[data-state="idle"] .step-body { opacity: 0.72; }
+.step-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.step-head .muted { font-size: 12px; text-align: right; }
+.backend-step .actions { margin-top: 8px; }
+.backend-step .backend-run { margin-top: 8px; }
+.backend-step .backend-assumptions { margin-top: 10px; }
+.backend-step .backend-assumptions > summary { font-weight: 550; cursor: pointer; }
+.backend-step .backend-section { margin-top: 4px; padding-top: 0; border-top: 0; }
+.backend-step .backend-section > summary { font-size: 13px; color: var(--text-muted); }
+.backend-step .backend-section > summary .muted { margin-inline-start: 4px; }
+
+/* 规划设置：折叠态也要像控件，并直接显示当前配置 */
+.backend-step .backend-planning-options {
+  margin-top: 8px;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+.backend-step .backend-planning-options > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 10px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.backend-step .backend-planning-options > summary::-webkit-details-marker { display: none; }
+.backend-step .backend-planning-options > summary::before { content: "⚙"; font-size: 12px; color: var(--accent-ink); }
+.backend-step .backend-planning-options > summary::after {
+  content: "展开";
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-ink);
+}
+.backend-step .backend-planning-options[open] > summary::after { content: "收起"; }
+.backend-step .backend-planning-options > summary:hover { background: var(--hover); }
+.backend-step .backend-planning-options .options-values {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.backend-step .backend-planning-options > label { margin: 8px 10px 0; }
+.backend-step .backend-planning-options > label:last-of-type { margin-bottom: 10px; }
+.backend-step .backend-planning-options > p { margin: 6px 10px 10px; }
+
+.header-actions button.quiet { background: transparent; border-color: transparent; color: var(--text-muted); }
+.header-actions button.quiet:hover:not(:disabled) { background: var(--hover); border-color: var(--line-soft); color: var(--text); }
+.badge.server { background: var(--success-bg); color: var(--success); }

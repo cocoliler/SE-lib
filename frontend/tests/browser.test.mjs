@@ -154,7 +154,7 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     await click('保存规格版本');
     await text('规格 v1 已同步');
     await evaluate(() => {
-      const select = document.querySelector('.backend-panel select');
+      const select = document.querySelector('select[aria-label="规划模式"]');
       select.value = 'TEST';
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
@@ -177,6 +177,10 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     await click('用 4 项候选任务替换当前草稿');
     await click('服务端编排');
     await text('服务端编排完成');
+    await until(() => evaluate(() => document.querySelector('.project-content .tabs button[aria-current]')?.textContent === '任务规划'),
+      '编排后自动切换到任务规划');
+    await until(() => evaluate(() => [...document.querySelectorAll('.switcher button')]
+      .find((button) => button.textContent === '工作流')?.getAttribute('aria-pressed') === 'true'), '编排后自动切换到工作流视图');
     await click('保存计划版本');
     await text('已保存服务端计划 v1 · TEST / TEST');
     await evaluate(() => document.querySelector('.backend-versions').open = true);

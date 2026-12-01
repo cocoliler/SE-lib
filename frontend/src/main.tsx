@@ -248,9 +248,9 @@ function App() {
 
       <div className="header-actions">
         {project && <><span className="local-label"><i />{unsaved.has(project.id) ? '有改动尚未保存' : '浏览器本地'}</span>
-        <button onClick={() => save(projects.map((item) => item.id === project.id ? snapshot(item) : item),
-          '已保存到此浏览器并记录快照')}>保存快照</button>
-        <button className="primary" onClick={() => save(projects, '改动已保存到此浏览器')}>保存到浏览器</button></>}
+        <button className="primary" onClick={() => save(projects, '改动已保存到此浏览器')}>保存到浏览器</button>
+        <button className="quiet" title="保存并记录一条本地快照" onClick={() => save(projects.map((item) => item.id === project.id ? snapshot(item) : item),
+          '已保存到此浏览器并记录快照')}>保存快照</button></>}
         <button className="theme-switch" aria-pressed={theme === 'dark'} aria-label="深色外观" title="切换深色外观" onClick={toggleTheme}>{theme === 'dark' ? '☀' : '☾'}</button>
       </div>
     </header>
@@ -303,6 +303,15 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
   const localAssessment = useMemo(() => assessPlan(plan, specDraft), [plan, specDraft]);
   const derived = !history && serverResult?.workspace.spec === spec && serverResult.workspace.plan === plan
     ? serverResult.result : undefined;
+  const autoView = useRef<typeof serverResult>(null);
+  useEffect(() => {
+    if (!serverResult || history || candidate) return;
+    if (autoView.current === serverResult) return;
+    autoView.current = serverResult;
+    if (!serverResult.result.validation_report.valid) return;
+    setTab('plan');
+    setView('canvas');
+  }, [serverResult, history, candidate]);
   const assessment = derived ? {
     issues: derived.validation_report.errors,
     warnings: derived.validation_report.warnings,
@@ -519,6 +528,7 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
             </div>
             {view === 'canvas' && plan.tasks.length > 0 && <button className="navigator-toggle" aria-pressed={showNavigator} onClick={() => setShowNavigator(!showNavigator)}>任务索引</button>}
             {state !== 'NO_PLAN' && <span className={'badge ' + state.toLowerCase()}>{stateLabels[state]}</span>}
+            {derived && <span className="badge server" title="来自服务端编排结果">服务端编排</span>}
             {source && <span className="badge" title={source}>{sourceLabels[source]}</span>}
             {plan.tasks.length > 0 && <span className="muted">{plan.tasks.length} 项任务</span>}
             {!readonly && plan.tasks.length > 0 && <button className="reorchestrate" onClick={reorchestrate} disabled={!localAssessment.result || !ready}>重新编排</button>}

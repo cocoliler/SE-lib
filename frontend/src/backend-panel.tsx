@@ -61,6 +61,7 @@ export function BackendPanel({ project, update, publish }: {
   const [constraints, setConstraints] = useState('');
   const [policyText, setPolicyText] = useState('');
   const [confirmed, setConfirmed] = useState<{ tasks: Workspace['plan']['tasks']; ids: string[] } | null>(null);
+  const [orchestratedPlan, setOrchestratedPlan] = useState<Workspace['plan'] | null>(null);
 
   useEffect(() => () => controller.abort(), [controller]);
   useEffect(() => {
@@ -131,6 +132,17 @@ export function BackendPanel({ project, update, publish }: {
   const assumptions = workspace.plan.tasks.flatMap((task) => task.assumptions.filter((item) => item.impact === 'low'));
   const confirmedIds = confirmed?.tasks === workspace.plan.tasks ? confirmed.ids : [];
   const planReady = ready && specMatches && workspace.plan.tasks.length > 0 && !workspace.plan.blocking_questions.length;
+  const running = !!pending || run?.status === 'QUEUED' || run?.status === 'RUNNING';
+  const activeStep = !binding ? 0
+    : !specMatches ? 1
+      : candidate ? 3
+        : running || workspace.plan.tasks.length === 0 ? 2
+          : orchestratedPlan !== workspace.plan ? 4 : 5;
+  const stepState = (step: number) => step < activeStep ? 'done' : step === activeStep ? 'current' : 'idle';
+  const granularityLabel = granularity === 'coarse' ? '粗略' : granularity === 'fine' ? '细致' : '标准';
+  const constraintCount = constraints.split('\n').map((line) => line.trim()).filter(Boolean).length;
+  const optionsSummary = granularityLabel + ' · ' + (constraintCount ? constraintCount + ' 条约束' : '无额外约束')
+    + (policyText.trim() ? ' · 自定义策略' : '');
 
   function policy(): PlanningPolicy | null {
     if (!policyText.trim()) return null;
@@ -144,6 +156,7 @@ export function BackendPanel({ project, update, publish }: {
     setSpec(await api.saveSpec(binding.projectId, { expected_revision: spec?.revision ?? 0, content }));
     setCandidate(null);
     setRun(null);
+    setOrchestratedPlan(null);
     publish(null);
     setMessage('规格版本已保存。');
   }
@@ -152,6 +165,7 @@ export function BackendPanel({ project, update, publish }: {
     if (!spec || !specMatches) return;
     setCandidate(null);
     setRun(null);
+    setOrchestratedPlan(null);
     const created = await api.startRun({
       spec_revision_id: spec.id, mode, ...(mode === 'TEST' ? { fixture_id: fixture.trim() } : {}),
       config: { model: 'configured-default', granularity,
@@ -190,6 +204,7 @@ export function BackendPanel({ project, update, publish }: {
       source: null, planningRunId: run.id, layout: emptyLayout() }));
     remember({ ...binding, origin: { id: run.id, specId: candidate.specId, policy: run.config_snapshot.policy ?? null } });
     setCandidate(null);
+    setOrchestratedPlan(null);
     publish(null);
     setMessage('候选任务已载入。');
   }
@@ -207,6 +222,7 @@ export function BackendPanel({ project, update, publish }: {
       return;
     }
     publish({ workspace, result });
+    setOrchestratedPlan(workspace.plan);
     setMessage(result.validation_report.valid ? '服务端编排完成。' : '服务端发现校验问题。');
   }
 
@@ -284,63 +300,118 @@ export function BackendPanel({ project, update, publish }: {
           setRemoteCursor(result.next_cursor);
         })}>加载更多项目</button>}
       </div> : <>
-        <div className="actions backend-spec">
-          <span className="muted">{specMatches ? '规格 v' + spec?.revision + ' 已同步'
-            : (ready ? '当前规格未同步' : '尚未读取服务端版本')}</span>
-          {!specMatches && <button disabled={!ready || !validSpec} onClick={() => void act(saveSpec)}>保存规格版本</button>}
-          {spec && !specMatches && <button onClick={() => {
-            update((previous) => ({ ...previous, spec: spec.content, edited: true, orchestrated: false }));
-            publish(null);
-          }}>载入服务端规格 v{spec.revision}</button>}
-
-        </div>
-        <div className="actions">
-          <label>规划模式 <select value={mode} onChange={(event) => setMode(event.target.value as PlanningMode)}>
-            <option value="REAL">真实模型</option><option value="TEST">测试样例</option>
-          </select></label>
-          {mode === 'TEST' && <label>样例 ID <input value={fixture} onChange={(event) => setFixture(event.target.value)} /></label>}
-          <button className="primary" disabled={!!pending || !ready || !specMatches || (mode === 'TEST' && !fixture.trim())}
-            onClick={() => void act(generate)}>发起规划</button>
-          {pending && !busy && <button onClick={() => void act(() => followRun(pending))}>继续查询规划结果</button>}
-        </div>
-        <details className="backend-section">
-          <summary>规划设置</summary>
-          <label>任务粒度 <select value={granularity} onChange={(event) => setGranularity(event.target.value as Granularity)}>
-            <option value="coarse">粗略</option><option value="standard">标准</option><option value="fine">细致</option>
-          </select></label>
-          <label>额外约束（每行一项）<textarea value={constraints} onChange={(event) => setConstraints(event.target.value)} /></label>
-          <label>规划策略 JSON<textarea value={policyText} onChange={(event) => {
-            setPolicyText(event.target.value);
-            publish(null);
-          }} /></label>
-          {origin && <p>当前候选任务使用其规划运行的策略快照。</p>}
-        </details>
-        {run && <div className="backend-run" role="status">
-          <p>{statusLabels[run.status]} · {run.mode}
-            {pending && (run.status === 'RUNNING' || run.status === 'QUEUED')
-              ? ' · 已等待 ' + Math.max(0, Math.floor((now - Date.parse(run.created_at)) / 1000)) + ' 秒'
-              : ' · ' + run.attempt_count + ' 次尝试'}
-          </p>
-          {run.error && <p>{run.error.code} · {run.error.message}</p>}
-          {run.proposal?.blocking_questions.map((question, index) => <p key={index}>{question}</p>)}
-          {run.validation_report?.errors.map((issue, index) => <p key={index}>{issue.path} {issue.message}</p>)}
-          {candidate && <button disabled={!specMatches || candidate.specId !== spec?.id}
-            onClick={() => void act(async () => useCandidate())}>用 {candidate.proposal.tasks.length} 项候选任务替换当前草稿</button>}
-        </div>}
-        {assumptions.length > 0 && <details className="backend-section backend-assumptions">
-          <summary>确认假设 <span className="muted">{confirmedIds.length} / {assumptions.length}</span></summary>
-          {assumptions.map((item, index) => <label className="backend-assumption" key={index}>
-            <input type="checkbox" checked={confirmedIds.includes(item.id)} onChange={(event) =>
-              setConfirmed({ tasks: workspace.plan.tasks, ids: event.target.checked
-                ? [...confirmedIds, item.id] : confirmedIds.filter((id) => id !== item.id) })} />
-            <span><strong>{item.id}</strong> · {item.text}</span>
-          </label>)}
-        </details>}
-        <div className="actions backend-plan-actions">
-          <button disabled={!planReady} onClick={() => void act(orchestrate)}>服务端编排</button>
-          <button disabled={!planReady || assumptions.some((item) => !confirmedIds.includes(item.id))}
-            onClick={() => void act(savePlan)}>保存计划版本</button>
-        </div>
+        <ol className="backend-steps" aria-label="计划流程">
+          <li className="backend-step" data-state={stepState(1)}>
+            <span className="step-index" aria-hidden="true">1</span>
+            <div className="step-body">
+              <div className="step-head">
+                <strong>规格</strong>
+                <span className="muted">{specMatches ? '规格 v' + spec?.revision + ' 已同步'
+                  : (ready ? '当前规格未同步' : '尚未读取服务端版本')}</span>
+              </div>
+              {!specMatches && <div className="actions">
+                <button disabled={!ready || !validSpec} onClick={() => void act(saveSpec)}>保存规格版本</button>
+                {spec && <button onClick={() => {
+                  update((previous) => ({ ...previous, spec: spec.content, edited: true, orchestrated: false }));
+                  publish(null);
+                }}>载入服务端规格 v{spec.revision}</button>}
+              </div>}
+            </div>
+          </li>
+          <li className="backend-step" data-state={stepState(2)}>
+            <span className="step-index" aria-hidden="true">2</span>
+            <div className="step-body">
+              <div className="step-head">
+                <strong>规划</strong>
+                <span className="muted">{running ? '进行中' : '生成候选任务'}</span>
+              </div>
+              <details className="backend-section backend-planning-options">
+                <summary>
+                  <span className="options-label">规划设置</span>
+                  <span className="options-values">{optionsSummary}</span>
+                </summary>
+                <label>任务粒度 <select value={granularity} onChange={(event) => setGranularity(event.target.value as Granularity)}>
+                  <option value="coarse">粗略</option><option value="standard">标准</option><option value="fine">细致</option>
+                </select></label>
+                <label>额外约束（每行一项）<textarea value={constraints} onChange={(event) => setConstraints(event.target.value)} /></label>
+                <label>规划策略 JSON<textarea value={policyText} onChange={(event) => {
+                  setPolicyText(event.target.value);
+                  publish(null);
+                }} /></label>
+                {origin && <p className="muted">当前候选任务使用其规划运行的策略快照。</p>}
+              </details>
+              <div className="actions">
+                <label>规划模式 <select aria-label="规划模式" value={mode} onChange={(event) => setMode(event.target.value as PlanningMode)}>
+                  <option value="REAL">真实模型</option><option value="TEST">测试样例</option>
+                </select></label>
+                {mode === 'TEST' && <label>样例 ID <input value={fixture} onChange={(event) => setFixture(event.target.value)} /></label>}
+                <button className="primary" disabled={!!pending || !ready || !specMatches || (mode === 'TEST' && !fixture.trim())}
+                  onClick={() => void act(generate)}>发起规划</button>
+                {pending && !busy && <button onClick={() => void act(() => followRun(pending))}>继续查询规划结果</button>}
+              </div>
+              {run && <div className="backend-run" role="status">
+                <p>{statusLabels[run.status]} · {run.mode}
+                  {pending && (run.status === 'RUNNING' || run.status === 'QUEUED')
+                    ? ' · 已等待 ' + Math.max(0, Math.floor((now - Date.parse(run.created_at)) / 1000)) + ' 秒'
+                    : ' · ' + run.attempt_count + ' 次尝试'}
+                </p>
+                {run.error && <p>{run.error.code} · {run.error.message}</p>}
+                {run.proposal?.blocking_questions.map((question, index) => <p key={index}>{question}</p>)}
+                {run.validation_report?.errors.map((issue, index) => <p key={index}>{issue.path} {issue.message}</p>)}
+              </div>}
+            </div>
+          </li>
+          <li className="backend-step" data-state={stepState(3)}>
+            <span className="step-index" aria-hidden="true">3</span>
+            <div className="step-body">
+              <div className="step-head">
+                <strong>候选任务</strong>
+                <span className="muted">{candidate ? candidate.proposal.tasks.length + ' 项待应用' : '等待规划结果'}</span>
+              </div>
+              {candidate ? <div className="actions">
+                <button className="primary" disabled={!specMatches || candidate.specId !== spec?.id}
+                  onClick={() => void act(async () => useCandidate())}>用 {candidate.proposal.tasks.length} 项候选任务替换当前草稿</button>
+              </div> : <p className="muted">规划完成后在此应用到草稿，或直接在右侧手动创建任务。</p>}
+            </div>
+          </li>
+          <li className="backend-step" data-state={stepState(4)}>
+            <span className="step-index" aria-hidden="true">4</span>
+            <div className="step-body">
+              <div className="step-head">
+                <strong>编排</strong>
+                <span className="muted">{orchestratedPlan === workspace.plan ? '已生成批次'
+                  : planReady ? '可以编排' : '需先补全任务'}</span>
+              </div>
+              <div className="actions">
+                <button disabled={!planReady} onClick={() => void act(orchestrate)}>服务端编排</button>
+              </div>
+              {orchestratedPlan === workspace.plan && <p className="muted">结果已同步到右侧画布。</p>}
+            </div>
+          </li>
+          <li className="backend-step" data-state={stepState(5)}>
+            <span className="step-index" aria-hidden="true">5</span>
+            <div className="step-body">
+              <div className="step-head">
+                <strong>保存版本</strong>
+                <span className="muted">{head ? '已保存 v' + head.revision : '尚未保存'}
+                  {assumptions.some((item) => !confirmedIds.includes(item.id)) ? ' · 待确认假设' : ''}</span>
+              </div>
+              <div className="actions">
+                <button disabled={!planReady || assumptions.some((item) => !confirmedIds.includes(item.id))}
+                  onClick={() => void act(savePlan)}>保存计划版本</button>
+              </div>
+              {assumptions.length > 0 && <details className="backend-assumptions">
+                <summary>确认假设 <span className="muted">{confirmedIds.length} / {assumptions.length}</span></summary>
+                {assumptions.map((item, index) => <label className="backend-assumption" key={index}>
+                  <input type="checkbox" checked={confirmedIds.includes(item.id)} onChange={(event) =>
+                    setConfirmed({ tasks: workspace.plan.tasks, ids: event.target.checked
+                      ? [...confirmedIds, item.id] : confirmedIds.filter((id) => id !== item.id) })} />
+                  <span><strong>{item.id}</strong> · {item.text}</span>
+                </label>)}
+              </details>}
+            </div>
+          </li>
+        </ol>
         <details className="backend-section backend-versions">
           <summary>版本与布局 {head && <span className="muted">v{head.revision}</span>}</summary>
           <div className="actions">
