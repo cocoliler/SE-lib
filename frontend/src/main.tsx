@@ -8,12 +8,12 @@ import {
 } from './plan';
 import {
   createProject, downloadJson, emptyLayout, readJson, readProjects, snapshot, writeProjects,
-  type Project, type Snapshot, type Workspace,
+  type Project, type Snapshot, type Layout, type Workspace,
 } from './storage';
 import { createMeetingRoomProject, meetingRoomPresetName } from './presets';
 import { BatchPanel, ImportPreview, TaskNavigator, type ImportCandidate } from './workspace-panels';
 import { BackendPanel } from './backend-panel';
-import type { PlanDerivation } from './api/generated/contracts';
+import type { PlanDerivation, PlanRevision } from './api/generated/contracts';
 import './style.css';
 
 const sourceLabels = { MANUAL: 'MANUAL · 手动', IMPORTED: 'IMPORTED · 导入', PRESET: 'PRESET · 预设' };
@@ -295,13 +295,19 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
   const fileRequest = useRef(0);
   const lastTrigger = useRef<HTMLElement | null>(null);
   const [serverResult, setServerResult] = useState<{ workspace: Workspace; result: PlanDerivation } | null>(null);
+  const [versionView, setVersionView] = useState<{ revision: PlanRevision; layout: Layout | null } | null>(null);
   const workspace = history?.workspace ?? project.workspace;
-  const { spec, plan, layout, source, edited, orchestrated } = workspace;
+  const revision = versionView?.revision ?? null;
+  const { spec, source, edited, orchestrated } = workspace;
+  const plan: Plan = revision
+    ? { schema_version: '1.0', tasks: revision.tasks, blocking_questions: [] }
+    : workspace.plan;
+  const layout: Layout = revision ? versionView?.layout ?? emptyLayout() : workspace.layout;
   const specDraft = useMemo(() => spec ?? emptySpec(), [spec]);
   const specIssues = useMemo(() => spec ? validateSpec(spec) : [], [spec]);
   const ready = !!spec && !specIssues.length;
   const localAssessment = useMemo(() => assessPlan(plan, specDraft), [plan, specDraft]);
-  const derived = !history && serverResult?.workspace.spec === spec && serverResult.workspace.plan === plan
+  const derived = !history && !revision && serverResult?.workspace.spec === spec && serverResult.workspace.plan === plan
     ? serverResult.result : undefined;
   const autoView = useRef<typeof serverResult>(null);
   useEffect(() => {
@@ -312,16 +318,29 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
     setTab('plan');
     setView('canvas');
   }, [serverResult, history, candidate]);
-  const assessment = derived ? {
+  useEffect(() => {
+    if (!versionView) return;
+    setTab('plan');
+    setView('canvas');
+  }, [versionView]);
+  const revisionAssessment = revision ? {
+    issues: [] as Issue[],
+    warnings: [] as Issue[],
+    result: {
+      edges: revision.edges, batches: revision.parallel_batches, order: revision.ordered_task_ids,
+      stages: revision.execution_stages.map(({ stage_id, task_ids }) => ({ id: stage_id, tasks: task_ids })),
+    },
+  } : null;
+  const assessment = revisionAssessment ?? (derived ? {
     issues: derived.validation_report.errors,
     warnings: derived.validation_report.warnings,
     result: derived.validation_report.valid ? {
       edges: derived.edges, batches: derived.parallel_batches, order: derived.ordered_task_ids,
       stages: derived.execution_stages.map(({ stage_id, task_ids }) => ({ id: stage_id, tasks: task_ids })),
     } : undefined,
-  } : localAssessment;
-  const state = planState(plan, assessment, (orchestrated || !!derived) && ready && !!assessment.result, edited);
-  const current = state === 'PLAN_VALID' ? assessment.result : undefined;
+  } : localAssessment);
+  const state = revision ? 'PLAN_VALID' as const : planState(plan, assessment, (orchestrated || !!derived) && ready && !!assessment.result, edited);
+  const current = revision ? revisionAssessment?.result : state === 'PLAN_VALID' ? assessment.result : undefined;
   const taskIndex = plan.tasks.findIndex((item) => item.task_id === selected);
   const task = plan.tasks[taskIndex];
   const taskIssuePrefix = '/tasks/' + taskIndex;
@@ -329,13 +348,14 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
     .filter(({ path }) => path === taskIssuePrefix || path.startsWith(taskIssuePrefix + '/'))
     .map(({ path, message }) => ({ path: path.slice(taskIssuePrefix.length), message })) : [];
   const planIssues = assessment.issues.filter(({ path }) => !/^\/tasks\/\d+(\/|$)/.test(path));
-  const readonly = !!history;
+  const readonly = !!history || !!revision;
 
   function navigate(next: typeof tab) {
     fileRequest.current++;
     setCandidate(null);
     setImportIssues([]);
     setHistory(null);
+    setVersionView(null);
     setSelected(null);
     setDeleting(null);
     setTab(next);
@@ -460,7 +480,11 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
     if (event.key === 'Escape' && selected) { event.stopPropagation(); closeDetails(); }
   }}>
     <WorkspaceColumns {...sidebar} backend={<div hidden={!!history || !!candidate}>
-      <BackendPanel project={project} update={update} publish={setServerResult} />
+      <BackendPanel project={project} update={update} publish={setServerResult} onViewVersion={(view) => {
+        if (view) setHistory(null);
+        setSelected(null);
+        setVersionView(view);
+      }} />
     </div>}>
         <nav className="tabs" aria-label="项目工作区">
           <button aria-current={tab === 'spec' ? 'page' : undefined} onClick={() => navigate('spec')}>设计规格</button>
@@ -504,7 +528,7 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
             const date = new Date(entry.at).toLocaleString('zh-CN');
             return <div className="history-row" key={entry.id}>
               <button aria-pressed={history?.id === entry.id} onClick={() => {
-                setHistory(entry); select(null);
+                setVersionView(null); setHistory(entry); select(null);
               }}>{date} · {entry.workspace.plan.tasks.length} 项任务</button>
               <button className="danger" aria-label={'删除快照 ' + date} onClick={() => deleteHistory(entry)}>删除</button>
             </div>;
@@ -512,12 +536,21 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
           {history && <p className="muted">只读快照 · {history.workspace.spec?.product_name || '无产品规格'}</p>}
         </section>}
         {viewingPlan && !candidate && <>
+          {revision && <section className="panel version-banner" role="status">
+            <div>
+              <strong>正在查看服务端计划 v{revision.revision}</strong>
+              <span className="muted">{revision.source} / {revision.origin_mode} · {revision.tasks.length} 项任务 · 只读</span>
+            </div>
+            <p className="muted">在左侧「版本与布局」可以切换其他版本，或点击「回到当前草稿」继续编辑。</p>
+          </section>}
           <section className="workspace-heading">
-            <div><h1>{readonly ? '历史计划' : view === 'canvas' ? '工作流画布' : '任务规划'}</h1><p className="muted">{readonly ? '历史仅供查看和导出' : '从后端工作区发起规划，或手动编辑任务'}</p></div>
+            <div><h1>{revision ? '历史计划 v' + revision.revision : readonly ? '历史计划' : view === 'canvas' ? '工作流画布' : '任务规划'}</h1>
+              <p className="muted">{revision ? '服务端已保存版本 · 只读预览'
+                : readonly ? '历史仅供查看和导出' : '从后端工作区发起规划，或手动编辑任务'}</p></div>
             <div className="actions">
               {!readonly && <button onClick={() => pick('plan')}>导入任务 JSON</button>}
               <button onClick={() => downloadJson('task-plan.json', normalizeContractText(plan))} disabled={!canExportPlan}>导出任务 JSON</button>
-              {readonly && spec && ready && <button onClick={() => downloadJson('design-spec.json', normalizeContractText(spec))}>导出快照规格</button>}
+              {readonly && !revision && spec && ready && <button onClick={() => downloadJson('design-spec.json', normalizeContractText(spec))}>导出快照规格</button>}
               {!readonly && view === 'list' && plan.tasks.length > 0 && <button className="primary" onClick={addTask} disabled={plan.tasks.length >= 100}>手动创建任务</button>}
             </div>
           </section>
@@ -529,7 +562,7 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
             {view === 'canvas' && plan.tasks.length > 0 && <button className="navigator-toggle" aria-pressed={showNavigator} onClick={() => setShowNavigator(!showNavigator)}>任务索引</button>}
             {state !== 'NO_PLAN' && <span className={'badge ' + state.toLowerCase()}>{stateLabels[state]}</span>}
             {derived && <span className="badge server" title="来自服务端编排结果">服务端编排</span>}
-            {source && <span className="badge" title={source}>{sourceLabels[source]}</span>}
+            {source && !revision && <span className="badge" title={source}>{sourceLabels[source]}</span>}
             {plan.tasks.length > 0 && <span className="muted">{plan.tasks.length} 项任务</span>}
             {!readonly && plan.tasks.length > 0 && <button className="reorchestrate" onClick={reorchestrate} disabled={!localAssessment.result || !ready}>重新编排</button>}
           </div>

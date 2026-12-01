@@ -4,7 +4,7 @@ import type {
   Granularity, Layout as RemoteLayout, PlanDerivation, PlanRevision, PlanRevisionSummary, PlanningMode,
   PlanningPolicy, PlanningRun, Project as RemoteProject, SavePlanRequest, SpecRevision, TaskProposal,
 } from './api/generated/contracts';
-import { decodeLayout, encodeLayout } from './layout';
+import { decodeLayout, encodeLayout, type Layout } from './layout';
 import { normalizeContractText, validateSpec } from './plan';
 import { emptyLayout, type Project, type Workspace } from './storage';
 
@@ -22,10 +22,11 @@ function readBinding(key: string): Binding | null {
   catch { return null; }
 }
 
-export function BackendPanel({ project, update, publish }: {
+export function BackendPanel({ project, update, publish, onViewVersion }: {
   project: Project;
   update(apply: (workspace: Workspace) => Workspace): void;
   publish(value: { workspace: Workspace; result: PlanDerivation } | null): void;
+  onViewVersion(view: { revision: PlanRevision; layout: Layout | null } | null): void;
 }) {
   const workspace = project.workspace;
   const latest = useRef(workspace);
@@ -121,6 +122,7 @@ export function BackendPanel({ project, update, publish }: {
     setCursor(revisions?.next_cursor ?? null);
     setViewed(null);
     setServerLayout(null);
+    onViewVersion(null);
     publish(null);
     setReady(true);
   }
@@ -249,6 +251,7 @@ export function BackendPanel({ project, update, publish }: {
     setHistory((items) => [revision, ...items]);
     setServerLayout(null);
     remember({ ...binding, planId: revision.plan_id });
+    onViewVersion(null);
     setMessage('已保存服务端计划 v' + revision.revision + ' · ' + revision.source + ' / ' + revision.origin_mode);
     if (latest.current.spec === workspace.spec && latest.current.plan === workspace.plan) {
       publish({ workspace, result: { ...revision, input_hash: revision.validation_report.input_hash } });
@@ -261,6 +264,33 @@ export function BackendPanel({ project, update, publish }: {
     setViewed(revision);
     setServerLayout(layout);
     setMessage('已读取布局版本 ' + layout.revision + '。');
+  }
+
+  async function openVersion(id: string) {
+    if (!id) {
+      setViewed(null);
+      setServerLayout(null);
+      onViewVersion(null);
+      return;
+    }
+    const revision = await api.revision(id);
+    setViewed(revision);
+    let layout: Layout | null = null;
+    try {
+      const remote = await api.layout(id);
+      setServerLayout(remote);
+      layout = decodeLayout(remote) ?? null;
+    } catch {
+      setServerLayout(null);
+    }
+    onViewVersion({ revision, layout });
+    setMessage('正在查看服务端计划 v' + revision.revision + '。');
+  }
+
+  function backToDraft() {
+    setViewed(null);
+    setServerLayout(null);
+    onViewVersion(null);
   }
 
   const tasksById = (tasks: Workspace['plan']['tasks']) =>
@@ -431,11 +461,12 @@ export function BackendPanel({ project, update, publish }: {
           {history.length > 0 && <div className="actions">
             <select aria-label="服务端计划历史" value={viewed?.id ?? ''} onChange={(event) => {
               const id = event.target.value;
-              void act(async () => { setViewed(await api.revision(id)); });
+              void act(() => openVersion(id));
             }}>
               <option value="" disabled>查看计划版本</option>
               {history.map((item) => <option key={item.id} value={item.id}>v{item.revision} · {item.source}</option>)}
             </select>
+            {viewed && viewed.id !== head?.id && <button onClick={backToDraft}>回到当前草稿</button>}
             {cursor && binding.planId && <button onClick={() => void act(async () => {
               const result = await api.history(binding.planId!, cursor);
               setHistory((items) => [...items, ...result.items]);

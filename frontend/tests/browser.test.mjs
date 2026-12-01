@@ -199,6 +199,20 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     assert.equal(bundle.layout.revision, 2);
     await click('保存计划版本');
     await text('已保存服务端计划 v2');
+    await evaluate(() => {
+      const select = document.querySelector('select[aria-label="服务端计划历史"]');
+      const target = [...select.options].find((option) => option.textContent.startsWith('v1 ·'));
+      select.value = target.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await text('正在查看服务端计划 v1');
+    await until(() => evaluate(() => document.querySelector('.project-content .workspace-heading h1')?.textContent === '历史计划 v1'),
+      '查看历史版本标题');
+    await until(() => evaluate(() => document.querySelectorAll('.react-flow__node').length > 0), '历史版本画布节点');
+    await click('任务列表');
+    await until(() => evaluate(() => document.querySelectorAll('.task-table tbody tr').length > 0), '历史版本任务列表');
+    await click('回到当前草稿');
+    await until(() => evaluate(() => !document.querySelector('.version-banner')), '回到当前草稿后隐藏只读提示');
   }
 
   await cdp.command('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port });

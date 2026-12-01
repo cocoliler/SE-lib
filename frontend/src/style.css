@@ -565,3 +565,12 @@ button.note-remove { visibility: hidden; width: 24px; min-height: 24px; padding:
 .header-actions button.quiet { background: transparent; border-color: transparent; color: var(--text-muted); }
 .header-actions button.quiet:hover:not(:disabled) { background: var(--hover); border-color: var(--line-soft); color: var(--text); }
 .badge.server { background: var(--success-bg); color: var(--success); }
+.version-banner {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent-ink);
+}
+.version-banner > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.version-banner .muted { font-size: 12px; }
