@@ -41,8 +41,13 @@ def test_alembic_startup_creates_schema(tmp_path, stub_engine) -> None:
             row[0]
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
+        revision_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(plan_revisions)")
+        }
     finally:
         connection.close()
 
     assert EXPECTED_TABLES <= names
     assert "alembic_version" in names
+    # 版本名称由后续迁移添加，升级到 head 后必须存在。
+    assert "name" in revision_columns

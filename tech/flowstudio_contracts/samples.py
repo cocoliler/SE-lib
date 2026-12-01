@@ -343,6 +343,7 @@ def sample_plan_revision() -> PlanRevision:
         id=PLAN_REVISION_ID,
         plan_id=PLAN_ID,
         revision=1,
+        name="首个可运行版本",
         spec_revision_id=SPEC_REVISION_ID,
         planning_run_id=PLANNING_RUN_ID,
         parent_revision_id=None,

@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from pydantic import Field, model_validator
 
 from .base import BodyText, Identifier, Sha256Hex, StrictModel, UtcTimestamp, Uuid, enum_value, text
-from .constants import MAX_EDGES, MAX_ISSUE_REFS, MAX_TASKS
+from .constants import MAX_EDGES, MAX_ISSUE_REFS, MAX_PLAN_REVISION_NAME, MAX_TASKS
 from .planning import PlanningPolicy
 from .spec import DesignSpecContent
 from .tasks import Task
@@ -64,11 +64,15 @@ class PlanDerivation(StrictModel):
 
 
 class PlanRevision(StrictModel):
-    """不可变计划版本；冻结假设确认与来源，派生字段由服务端重算。"""
+    """不可变计划版本；冻结假设确认与来源，派生字段由服务端重算。
+
+    name 只是保存时填写的标注，不参与 hash，也不影响不可变性判定。
+    """
 
     id: Uuid
     plan_id: Uuid
     revision: Annotated[int, Field(ge=1)]
+    name: text(1, MAX_PLAN_REVISION_NAME) | None = None
     spec_revision_id: Uuid
     planning_run_id: Uuid | None
     parent_revision_id: Uuid | None
@@ -109,6 +113,7 @@ class PlanRevisionSummary(StrictModel):
     id: Uuid
     plan_id: Uuid
     revision: Annotated[int, Field(ge=1)]
+    name: text(1, MAX_PLAN_REVISION_NAME) | None = None
     spec_revision_id: Uuid
     source: enum_value(PlanSource)
     origin_mode: enum_value(OriginMode)

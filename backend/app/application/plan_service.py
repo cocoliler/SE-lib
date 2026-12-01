@@ -65,7 +65,7 @@ def plan_hash(
     origin_mode: str,
     confirmed_assumption_ids: list[str],
 ) -> str:
-    """计划 hash：含规格引用、任务、约束快照、来源与确认假设；排除 ID/时间/layout。"""
+    """计划 hash：含规格引用、任务、约束快照、来源与确认假设；排除 ID/时间/名称/layout。"""
     return sha256_hex(
         {
             "spec_revision_id": spec_revision_id,
@@ -246,6 +246,7 @@ def _insert(
         session,
         plan=plan,
         revision=revision,
+        name=request.name,
         spec_revision_id=str(request.spec_revision_id),
         planning_run_id=prepared.planning_run_id,
         parent_revision_id=parent_revision_id,

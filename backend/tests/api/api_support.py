@@ -237,12 +237,14 @@ def make_planning_run(client, spec_revision_id: str, fixture: str = "diamond") -
 
 def create_plan(client, project_id: str, spec_revision_id: str, tasks: list[dict],
                 planning_run_id: str | None = None, confirmed: list[str] | None = None,
-                policy: dict | None = None, key: str | None = None):
+                policy: dict | None = None, key: str | None = None, name: str | None = None):
     body = {
         "spec_revision_id": spec_revision_id,
         "tasks": tasks,
         "confirmed_assumption_ids": confirmed or [],
     }
+    if name is not None:
+        body["name"] = name
     if planning_run_id:
         body["planning_run_id"] = planning_run_id
     if policy is not None:

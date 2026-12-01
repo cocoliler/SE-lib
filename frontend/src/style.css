@@ -574,3 +574,42 @@ button.note-remove { visibility: hidden; width: 24px; min-height: 24px; padding:
 }
 .version-banner > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .version-banner .muted { font-size: 12px; }
+
+/* 保存版本前的命名弹窗：挂到 body 上，覆盖全屏，Esc/遮罩/取消关闭 */
+.version-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: auto;
+  background: rgba(16, 24, 40, 0.45);
+}
+.version-modal-box {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 18px 40px rgba(16, 24, 40, 0.22);
+}
+.version-modal-box h2 { font-size: 16px; }
+.version-modal-box p { font-size: 12px; }
+.version-modal-box label { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.version-modal-box .actions { margin-top: 2px; justify-content: flex-end; }
+
+/* 关键假设：保存前必须先补规格，直接显示在保存步骤内 */
+.backend-step .backend-critical {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--danger-border);
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 12px;
+}
+.backend-step .backend-critical strong { display: block; font-size: 12px; }
+.backend-step .backend-critical p { margin-top: 4px; }

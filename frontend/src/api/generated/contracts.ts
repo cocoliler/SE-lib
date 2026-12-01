@@ -134,6 +134,7 @@ export type PlanRevision = {
   id: string;
   plan_id: string;
   revision: number;
+  name?: string | null;
   spec_revision_id: string;
   planning_run_id: string | null;
   parent_revision_id: string | null;
@@ -155,6 +156,7 @@ export type PlanRevisionSummary = {
   id: string;
   plan_id: string;
   revision: number;
+  name?: string | null;
   spec_revision_id: string;
   source: PlanSource;
   origin_mode: OriginMode;
@@ -257,6 +259,7 @@ export type RunFailureCode = "MODEL_SCHEMA" | "MODEL_EMPTY" | "MODEL_TRUNCATED" 
 
 export type SavePlanRequest = {
   spec_revision_id: string;
+  name?: string | null;
   planning_run_id?: string | null;
   policy?: PlanningPolicy | null;
   tasks: Task[];
@@ -271,6 +274,7 @@ export type SavePlanResponse = {
 
 export type SavePlanRevisionRequest = {
   spec_revision_id: string;
+  name?: string | null;
   planning_run_id?: string | null;
   policy?: PlanningPolicy | null;
   tasks: Task[];

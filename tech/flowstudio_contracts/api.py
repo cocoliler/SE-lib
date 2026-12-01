@@ -13,7 +13,7 @@ from pydantic import Field, model_validator
 
 from .base import BodyText, Identifier, StrictModel, Uuid, enum_value, text
 from .codes import ErrorCode
-from .constants import API_PREFIX, PAGE_SIZE_MAX
+from .constants import API_PREFIX, MAX_PLAN_REVISION_NAME, PAGE_SIZE_MAX
 from .planning import PlanningConfig, PlanningMode, PlanningPolicy, PlanningRun, PlanningRunCreated
 from .spec import DesignSpecContent
 from .tasks import Task
@@ -76,6 +76,7 @@ class SavePlanRequest(StrictModel):
     """保存计划只提交任务与来源；派生字段与 source 由服务端推导。"""
 
     spec_revision_id: Uuid
+    name: text(1, MAX_PLAN_REVISION_NAME) | None = None
     planning_run_id: Uuid | None = None
     policy: PlanningPolicy | None = None
     tasks: Annotated[list[Task], Field(min_length=1)]

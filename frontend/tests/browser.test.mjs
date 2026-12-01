@@ -182,7 +182,20 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     await until(() => evaluate(() => [...document.querySelectorAll('.switcher button')]
       .find((button) => button.textContent === '工作流')?.getAttribute('aria-pressed') === 'true'), '编排后自动切换到工作流视图');
     await click('保存计划版本');
-    await text('已保存服务端计划 v1 · TEST / TEST');
+    await text('命名计划版本');
+    // 弹窗必须真的盖在画布上方，而不只是存在于 DOM 里。
+    const dialog = await evaluate(() => {
+      const box = document.querySelector('.version-modal-box');
+      if (!box) return null;
+      const rect = box.getBoundingClientRect();
+      const onTop = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      return { onTop: !!onTop && box.contains(onTop),
+        inside: rect.top >= 0 && rect.left >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth };
+    });
+    assert.ok(dialog?.onTop && dialog.inside, '命名弹窗必须可见且位于视口内：' + JSON.stringify(dialog));
+    await field('版本名称', '首个可运行版本');
+    await click('保存 v1');
+    await text('已保存服务端计划 v1 · 首个可运行版本 · TEST / TEST');
     await evaluate(() => document.querySelector('.backend-versions').open = true);
     await click('读取服务端布局');
     await text('已读取布局版本');
@@ -197,15 +210,41 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     assert.equal(bundle.plan_revision.source, 'TEST');
     assert.equal(bundle.plan_revision.parallel_batches.length, 3);
     assert.equal(bundle.layout.revision, 2);
+    const saveDisabled = () => evaluate(() => [...document.querySelectorAll('button')]
+      .find((element) => element.textContent.trim() === '保存计划版本')?.disabled);
+    // 未确认假设时保存按钮必须不可用。
+    await click('任务列表');
+    await click('任务 A');
+    await evaluate(() => {
+      const section = [...document.querySelectorAll('details')]
+        .find((item) => item.querySelector('summary')?.textContent.includes('输入绑定、假设与工时'));
+      section.open = true;
+    });
+    await field('高级字段 JSON', JSON.stringify({
+      inputs: [], assumptions: [{ id: 'AS1', text: '沿用现有运行环境', impact: 'low' }], estimated_effort: null,
+    }, null, 2));
+    await click('应用高级字段');
+    await text('待确认假设 0 / 1');
+    assert.equal(await saveDisabled(), true, '未确认假设时不能保存计划版本');
+    await evaluate(() => document.querySelector('.backend-assumptions input[type="checkbox"]').click());
+    await text('确认假设 1 / 1');
+    assert.equal(await saveDisabled(), false, '确认假设后可以保存计划版本');
     await click('保存计划版本');
-    await text('已保存服务端计划 v2');
+    await text('命名计划版本');
+    await click('取消命名');
+    await until(() => evaluate(() => !document.querySelector('.version-modal')), '取消后关闭命名弹窗');
+    await click('保存计划版本');
+    await field('版本名称', '补充验收');
+    await click('保存 v2');
+    await text('已保存服务端计划 v2 · 补充验收');
     await evaluate(() => {
       const select = document.querySelector('select[aria-label="服务端计划历史"]');
-      const target = [...select.options].find((option) => option.textContent.startsWith('v1 ·'));
+      const target = [...select.options].find((option) => option.textContent.startsWith('v1 · 首个可运行版本'));
       select.value = target.value;
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    await text('正在查看服务端计划 v1');
+    await text('正在查看服务端计划 v1 · 首个可运行版本');
+    assert.equal(await saveDisabled(), true, '查看历史版本时不能保存计划版本');
     await until(() => evaluate(() => document.querySelector('.project-content .workspace-heading h1')?.textContent === '历史计划 v1'),
       '查看历史版本标题');
     await until(() => evaluate(() => document.querySelectorAll('.react-flow__node').length > 0), '历史版本画布节点');
@@ -213,6 +252,7 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     await until(() => evaluate(() => document.querySelectorAll('.task-table tbody tr').length > 0), '历史版本任务列表');
     await click('回到当前草稿');
     await until(() => evaluate(() => !document.querySelector('.version-banner')), '回到当前草稿后隐藏只读提示');
+    assert.equal(await saveDisabled(), false, '回到当前草稿后可以保存计划版本');
   }
 
   await cdp.command('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port });

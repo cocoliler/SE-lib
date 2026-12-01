@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ApiFailure, backendApi } from './api/client';
 import type {
   Granularity, Layout as RemoteLayout, PlanDerivation, PlanRevision, PlanRevisionSummary, PlanningMode,
@@ -22,10 +23,11 @@ function readBinding(key: string): Binding | null {
   catch { return null; }
 }
 
-export function BackendPanel({ project, update, publish, onViewVersion }: {
+export function BackendPanel({ project, update, publish, viewingVersion, onViewVersion }: {
   project: Project;
   update(apply: (workspace: Workspace) => Workspace): void;
   publish(value: { workspace: Workspace; result: PlanDerivation } | null): void;
+  viewingVersion: boolean;
   onViewVersion(view: { revision: PlanRevision; layout: Layout | null } | null): void;
 }) {
   const workspace = project.workspace;
@@ -63,8 +65,15 @@ export function BackendPanel({ project, update, publish, onViewVersion }: {
   const [policyText, setPolicyText] = useState('');
   const [confirmed, setConfirmed] = useState<{ tasks: Workspace['plan']['tasks']; ids: string[] } | null>(null);
   const [orchestratedPlan, setOrchestratedPlan] = useState<Workspace['plan'] | null>(null);
+  // null 表示弹窗关闭；字符串是正在编辑的版本名称。
+  const [naming, setNaming] = useState<string | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const namingOpen = naming !== null;
 
   useEffect(() => () => controller.abort(), [controller]);
+  useEffect(() => {
+    if (namingOpen && document.activeElement !== nameInput.current) nameInput.current?.focus();
+  }, [namingOpen]);
   useEffect(() => {
     if (!pending) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -85,15 +94,17 @@ export function BackendPanel({ project, update, publish, onViewVersion }: {
     catch { throw new Error('服务端操作已完成，但浏览器无法保存项目关联。'); }
   }
 
-  async function act(operation: () => Promise<void>) {
-    if (locked.current) return;
+  async function act(operation: () => Promise<void>): Promise<boolean> {
+    if (locked.current) return false;
     locked.current = true;
     setBusy(true);
     setFailure('');
     setMessage('');
+    let ok = true;
     try { await operation(); }
     catch (error) {
-      if (controller.signal.aborted) return;
+      ok = false;
+      if (controller.signal.aborted) return false;
       if (error instanceof ApiFailure) {
         const { code, issues, request_id } = error.detail;
         const hint = code === 'REVISION_CONFLICT' ? '请比较服务端版本和本地草稿，再刷新版本信息。' : '';
@@ -107,6 +118,7 @@ export function BackendPanel({ project, update, publish, onViewVersion }: {
       locked.current = false;
       if (!controller.signal.aborted) setBusy(false);
     }
+    return ok;
   }
 
   async function refresh(target: Binding) {
@@ -131,9 +143,17 @@ export function BackendPanel({ project, update, publish, onViewVersion }: {
   const specMatches = !!spec && !!content && equal(spec.content, content);
   const validSpec = !!content && !validateSpec(content).length;
   const origin = specMatches && binding?.origin?.specId === spec?.id && workspace.planningRunId === binding?.origin?.id ? binding?.origin : undefined;
-  const assumptions = workspace.plan.tasks.flatMap((task) => task.assumptions.filter((item) => item.impact === 'low'));
+  const lowAssumptions = workspace.plan.tasks.flatMap((task) => task.assumptions.filter((item) => item.impact === 'low'));
+  const criticalAssumptions = workspace.plan.tasks.flatMap((task) => task.assumptions.filter((item) => item.impact === 'critical'));
   const confirmedIds = confirmed?.tasks === workspace.plan.tasks ? confirmed.ids : [];
+  const pendingIds = lowAssumptions.filter((item) => !confirmedIds.includes(item.id));
   const planReady = ready && specMatches && workspace.plan.tasks.length > 0 && !workspace.plan.blocking_questions.length;
+  /** 保存的唯一门槛：先回到当前草稿，再处理假设；null 表示可以保存。 */
+  const saveBlocker = viewingVersion ? '正在查看服务端版本，需先回到当前草稿'
+    : criticalAssumptions.length ? '存在关键假设，需补充规格'
+      : pendingIds.length ? '待确认假设 ' + (lowAssumptions.length - pendingIds.length) + ' / ' + lowAssumptions.length
+        : !planReady ? '需先补全任务' : null;
+  const canSave = saveBlocker === null;
   const running = !!pending || run?.status === 'QUEUED' || run?.status === 'RUNNING';
   const activeStep = !binding ? 0
     : !specMatches ? 1
@@ -236,10 +256,23 @@ export function BackendPanel({ project, update, publish, onViewVersion }: {
       viewport: encoded.viewport ?? { x: 0, y: 0, zoom: 1 } };
   }
 
-  async function savePlan() {
-    if (!binding) return;
+  /** 默认名称由产品名与下一个版本号拼成，保存前可在弹窗里改写。 */
+  function suggestedName() {
+    const suffix = 'v' + (head ? head.revision + 1 : 1);
+    const prefix = content ? content.product_name.slice(0, 80 - suffix.length - 3) + ' · ' : '';
+    return prefix + suffix;
+  }
+
+  async function confirmName() {
+    const name = (naming ?? '').trim();
+    if (!name || !canSave) return;
+    if (await act(() => savePlan(name))) setNaming(null);
+  }
+
+  async function savePlan(name: string) {
+    if (!binding || !canSave) return;
     const { expected_revision, ...layout } = layoutInput(0);
-    const data: SavePlanRequest = { ...planInput(), planning_run_id: origin?.id,
+    const data: SavePlanRequest = { ...planInput(), name, planning_run_id: origin?.id,
       confirmed_assumption_ids: confirmedIds.map((id) => id.trim()),
       // The backend binds this initial layout to the newly created revision.
       layout: { ...layout, plan_revision_id: head?.id ?? binding.projectId, revision: expected_revision } };
@@ -252,7 +285,8 @@ export function BackendPanel({ project, update, publish, onViewVersion }: {
     setServerLayout(null);
     remember({ ...binding, planId: revision.plan_id });
     onViewVersion(null);
-    setMessage('已保存服务端计划 v' + revision.revision + ' · ' + revision.source + ' / ' + revision.origin_mode);
+    setMessage('已保存服务端计划 v' + revision.revision + (revision.name ? ' · ' + revision.name : '')
+      + ' · ' + revision.source + ' / ' + revision.origin_mode);
     if (latest.current.spec === workspace.spec && latest.current.plan === workspace.plan) {
       publish({ workspace, result: { ...revision, input_hash: revision.validation_report.input_hash } });
     }
@@ -423,16 +457,21 @@ export function BackendPanel({ project, update, publish, onViewVersion }: {
             <div className="step-body">
               <div className="step-head">
                 <strong>保存版本</strong>
-                <span className="muted">{head ? '已保存 v' + head.revision : '尚未保存'}
-                  {assumptions.some((item) => !confirmedIds.includes(item.id)) ? ' · 待确认假设' : ''}</span>
+                <span className="muted">{head ? '已保存 v' + head.revision + (head.name ? ' · ' + head.name : '')
+                  : '尚未保存'}
+                  {saveBlocker ? ' · ' + saveBlocker : ''}</span>
               </div>
               <div className="actions">
-                <button disabled={!planReady || assumptions.some((item) => !confirmedIds.includes(item.id))}
-                  onClick={() => void act(savePlan)}>保存计划版本</button>
+                <button disabled={!canSave} title={saveBlocker ?? '确认假设后保存为不可变版本'}
+                  onClick={() => setNaming(suggestedName())}>保存计划版本</button>
               </div>
-              {assumptions.length > 0 && <details className="backend-assumptions">
-                <summary>确认假设 <span className="muted">{confirmedIds.length} / {assumptions.length}</span></summary>
-                {assumptions.map((item, index) => <label className="backend-assumption" key={index}>
+              {criticalAssumptions.length > 0 && <div className="backend-critical" role="alert">
+                <strong>关键假设需先补充规格</strong>
+                {criticalAssumptions.map((item) => <p key={item.id}>{item.id} · {item.text}</p>)}
+              </div>}
+              {lowAssumptions.length > 0 && <details className="backend-assumptions" open={pendingIds.length > 0}>
+                <summary>确认假设 <span className="muted">{confirmedIds.length} / {lowAssumptions.length}</span></summary>
+                {lowAssumptions.map((item, index) => <label className="backend-assumption" key={index}>
                   <input type="checkbox" checked={confirmedIds.includes(item.id)} onChange={(event) =>
                     setConfirmed({ tasks: workspace.plan.tasks, ids: event.target.checked
                       ? [...confirmedIds, item.id] : confirmedIds.filter((id) => id !== item.id) })} />
@@ -464,7 +503,8 @@ export function BackendPanel({ project, update, publish, onViewVersion }: {
               void act(() => openVersion(id));
             }}>
               <option value="" disabled>查看计划版本</option>
-              {history.map((item) => <option key={item.id} value={item.id}>v{item.revision} · {item.source}</option>)}
+              {history.map((item) => <option key={item.id} value={item.id}>v{item.revision}
+                {item.name ? ' · ' + item.name : ''} · {item.source}</option>)}
             </select>
             {viewed && viewed.id !== head?.id && <button onClick={backToDraft}>回到当前草稿</button>}
             {cursor && binding.planId && <button onClick={() => void act(async () => {
@@ -475,12 +515,35 @@ export function BackendPanel({ project, update, publish, onViewVersion }: {
             {viewed && <a href={'/api/v1/plan-revisions/' + viewed.id + '/export?format=json'}>导出完整计划包 v{viewed.revision}</a>}
           </div>}
           {viewed && <details>
-            <summary>v{viewed.revision} · {viewed.source} / {viewed.origin_mode} · {viewed.tasks.length} 项任务</summary>
+            <summary>v{viewed.revision}{viewed.name ? ' · ' + viewed.name : ''} · {viewed.source} / {viewed.origin_mode} · {viewed.tasks.length} 项任务</summary>
             <ol>{viewed.ordered_task_ids.map((id) => <li key={id}>{viewed.tasks.find((task) => task.task_id === id)?.name ?? id}</li>)}</ol>
           </details>}
         </details>
       </>}
     </fieldset>
+    {namingOpen && createPortal(<div className="version-modal" role="dialog" aria-modal="true"
+      aria-labelledby="version-modal-title" onKeyDown={(event) => {
+        if (event.key === 'Escape') setNaming(null);
+      }} onClick={(event) => {
+        if (event.target === event.currentTarget) setNaming(null);
+      }}>
+      <form className="version-modal-box" onSubmit={(event) => {
+        event.preventDefault();
+        void confirmName();
+      }}>
+        <h2 id="version-modal-title">命名计划版本</h2>
+        <p className="muted">名称只用于区分版本，不参与计划内容与 hash；留空的名称不会保存。</p>
+        <label>
+          <span>版本名称</span>
+          <input ref={nameInput} value={naming ?? ''} maxLength={80} required
+            onChange={(event) => setNaming(event.target.value)} />
+        </label>
+        <div className="actions">
+          <button type="button" aria-label="取消命名" onClick={() => setNaming(null)}>取消</button>
+          <button className="primary" type="submit" disabled={busy || !(naming ?? '').trim()}>保存 v{head ? head.revision + 1 : 1}</button>
+        </div>
+      </form>
+    </div>, document.body)}
     {busy && <p role="status">{pending ? '正在查询规划结果，刷新后可继续查询同一请求。' : '正在与后端通信…'}</p>}
   </details>;
 }

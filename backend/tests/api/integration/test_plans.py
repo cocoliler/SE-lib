@@ -287,3 +287,45 @@ def test_plan_snapshot_contains_spec_reference(client) -> None:
     revision = create_plan(client, project["id"], spec["id"], diamond_tasks()).json()["revision"]
     assert revision["spec_revision_id"] == spec["id"]
     assert revision["validation_report"]["input_hash"]
+
+
+def test_revision_name_is_stored_and_listed(client) -> None:
+    project = create_project(client)
+    spec = create_spec(client, project["id"])
+    created = create_plan(
+        client, project["id"], spec["id"], diamond_tasks(), name="首个可运行版本"
+    ).json()
+    assert created["revision"]["name"] == "首个可运行版本"
+
+    appended = client.post(
+        f"/api/v1/plans/{created['plan_id']}/revisions",
+        json={
+            "expected_revision": 1,
+            "spec_revision_id": spec["id"],
+            "name": "补充验收标准",
+            "tasks": diamond_tasks(),
+            "confirmed_assumption_ids": [],
+        },
+    )
+    assert appended.status_code == 201, appended.text
+    assert appended.json()["name"] == "补充验收标准"
+
+    items = client.get(f"/api/v1/plans/{created['plan_id']}/revisions").json()["items"]
+    assert [item["name"] for item in items] == ["补充验收标准", "首个可运行版本"]
+
+
+def test_revision_name_is_optional_and_excluded_from_hash(client) -> None:
+    project = create_project(client)
+    spec = create_spec(client, project["id"])
+    unnamed = create_plan(client, project["id"], spec["id"], diamond_tasks()).json()["revision"]
+    named = create_plan(client, project["id"], spec["id"], diamond_tasks(), name="有名字").json()["revision"]
+    assert unnamed["name"] is None
+    assert named["name"] == "有名字"
+    assert named["hash"] == unnamed["hash"]
+
+
+def test_revision_name_length_is_validated(client) -> None:
+    project = create_project(client)
+    spec = create_spec(client, project["id"])
+    too_long = create_plan(client, project["id"], spec["id"], diamond_tasks(), name="x" * 81)
+    assert too_long.status_code == 422

@@ -696,7 +696,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "不可变计划版本；冻结假设确认与来源，派生字段由服务端重算。",
+  "description": "不可变计划版本；冻结假设确认与来源，派生字段由服务端重算。\n\nname 只是保存时填写的标注，不参与 hash，也不影响不可变性判定。",
   "properties": {
     "confirmed_assumption_ids": {
       "items": {
@@ -739,6 +739,20 @@
       "format": "uuid",
       "title": "Id",
       "type": "string"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name"
     },
     "ordered_task_ids": {
       "items": {

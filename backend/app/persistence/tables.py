@@ -124,6 +124,8 @@ class PlanRevisionRow(Base):
         String(36), ForeignKey("plans.id", ondelete="CASCADE"), nullable=False
     )
     revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    # 保存时填写的版本标注；老版本没有名称，保持可空。
+    name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     spec_revision_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("spec_revisions.id", ondelete="RESTRICT"), nullable=False
     )

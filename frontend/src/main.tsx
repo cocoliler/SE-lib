@@ -480,7 +480,7 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
     if (event.key === 'Escape' && selected) { event.stopPropagation(); closeDetails(); }
   }}>
     <WorkspaceColumns {...sidebar} backend={<div hidden={!!history || !!candidate}>
-      <BackendPanel project={project} update={update} publish={setServerResult} onViewVersion={(view) => {
+      <BackendPanel project={project} update={update} publish={setServerResult} viewingVersion={!!versionView} onViewVersion={(view) => {
         if (view) setHistory(null);
         setSelected(null);
         setVersionView(view);
@@ -538,7 +538,7 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
         {viewingPlan && !candidate && <>
           {revision && <section className="panel version-banner" role="status">
             <div>
-              <strong>正在查看服务端计划 v{revision.revision}</strong>
+              <strong>正在查看服务端计划 v{revision.revision}{revision.name ? ' · ' + revision.name : ''}</strong>
               <span className="muted">{revision.source} / {revision.origin_mode} · {revision.tasks.length} 项任务 · 只读</span>
             </div>
             <p className="muted">在左侧「版本与布局」可以切换其他版本，或点击「回到当前草稿」继续编辑。</p>
