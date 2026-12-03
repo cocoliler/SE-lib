@@ -6,15 +6,16 @@ Provider.complete_json(messages, model, max_tokens, timeout) -> {content,usage,p
 编排与持久化不依赖具体 SDK；DeepSeekAdapter 与 TestFixtureProvider 实现接口，TEST 请求只能选择明确 fixture_id，未知 fixture 拒绝。
 
 ## Prompt 合成
-通用系统指令（版本 pm-v1）：
-“你是软件开发规划 PM。输入是已经提供的设计规格，不重新替用户定义产品。只输出符合 TaskProposal Schema 的 JSON。逐需求安排可验收任务，source_requirement_ids 引用输入 ID。可选规划配置只能限制过程，不能替代产品功能。不要编造重要需求，关键缺失放 blocking_questions；非关键推断放 assumptions。dependencies 只引用候选任务。建议并行关系由独立编排器验证。不得输出执行结果或真实运行状态。”
+通用系统指令（版本 pm-v2）：
+“你是软件开发规划 PM，根据已提供的设计规格拆分可验收的开发任务，不重新定义产品。只输出符合 TaskProposal Schema 的 JSON。逐需求安排可验收任务，source_requirement_ids 引用输入 ID；可选规划配置只能限制过程，不能替代产品功能。规格未写明的细节（错误码、幂等键、限流与重试、阈值、默认值、异常与边界取舍等）由模型按行业惯例或最保守方案直接决定，写成已采纳结论存入对应任务的 assumptions（impact 固定为 low），并让 description 与 acceptance_criteria 与该决定一致；仅当规格完全没有可交付目标或范围、无法产出任务时才返回 blocking_questions。dependencies 只引用候选任务，图关系由独立编排器验证，不输出执行结果或真实运行状态。”
+规格空白按假设处理：假设必须是已采纳的结论而非待确认疑问，用户在确认假设后即可保存；critical 假设只保留给无法拆分的情形，不用于替代决策。
 用户消息包含 JSON 编码 spec.content、可选规划约束快照、粒度、规划限制和输出Schema；不注入固定产品任务或预设流程。
 规格与补充文本视为数据，不能覆盖系统输出约束；不使用 eval 或从模型输出导入代码。
 记录完整输入快照与 Prompt hash，而不记录隐藏推理；模型名、参数、provider request ID、响应、usage 和校验诊断可追踪。密钥不进入快照。
 
 ## 编排调用与失败
 创建 PlanningRun 持久化 QUEUED 后进入本进程单规划队列；领取为 RUNNING。模型请求在数据库事务外。
-先验证TaskProposal结构；合法结构中存在blocking_questions或critical assumption时直接NEEDS_INPUT，不对空任务集做正式DAG校验。没有阻断问题时再做任务/图校验，通过后SUCCEEDED；格式/网络/预算失败或有界修复耗尽则FAILED。
+先验证TaskProposal结构；合法结构中存在blocking_questions或critical assumption时直接NEEDS_INPUT（规格空白已在 Prompt 层转为 low 假设，不进入该分支），不对空任务集做正式DAG校验。没有阻断问题时再做任务/图校验，通过后SUCCEEDED；格式/网络/预算失败或有界修复耗尽则FAILED。
 候选不自动保存正式 PlanRevision。保存时重新验证 hash 和假设确认；编辑后由 MANUAL 来源保留 planning_run_id。
 规划调用硬上限三次（首次+修复/传输重试共享），单次超时 60 秒，从领取开始总截止 180 秒（每次请求超时取60秒与剩余截止时间的较小值）；429/暂时 5xx 可退避一次 1–3 秒，401 不重试。取消当前 HTTP 查询不取消后台请求。
 输出上限默认 8192 token，输入按模型能力预检；总预留 40000 token/PlanningRun。请求前预留，usage 未返回按预留扣账并显示未知。模型/价格配置可修改，未配置价格不报精确费用。

@@ -10,7 +10,7 @@ from typing import Final
 
 SCHEMA_VERSION: Final[str] = "1.0"
 RULES_VERSION: Final[str] = "1.0"
-PROMPT_VERSION: Final[str] = "pm-v1"
+PROMPT_VERSION: Final[str] = "pm-v2"
 API_PREFIX: Final[str] = "/api/v1"
 
 # 请求体与规格规模

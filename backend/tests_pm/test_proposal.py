@@ -4,10 +4,18 @@ import json
 import unittest
 
 import pm_support
-from flowstudio_contracts import PROMPT_VERSION, RunFailureCode, TaskProposal
+from flowstudio_contracts import (
+    PROMPT_VERSION,
+    ModuleContract,
+    PlanningScope,
+    RunFailureCode,
+    Task,
+    TaskProposal,
+)
 from flowstudio_contracts.constants import MAX_BLOCKING_QUESTIONS, SCHEMA_VERSION, MAX_BODY_BYTES
 from flowstudio_pm.parser import ProposalError, parse_proposal, with_blocking_questions
 from flowstudio_pm.prompt import MAX_REPAIR_RESPONSE_BYTES, build_prompt
+from flowstudio_pm.refine import RefineBase
 from flowstudio_pm.types import ProviderResponse
 
 
@@ -179,6 +187,30 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(prompt.hash, build_prompt(spec, config).hash)
         self.assertNotEqual(prompt.hash, build_prompt(pm_support.spec_revision(product_name="另一产品"), config).hash)
         self.assertNotEqual(prompt.hash, build_prompt(spec, config.model_copy(update={"planning_constraints": []})).hash)
+
+    def test_spec_gaps_become_low_assumptions_in_all_scopes(self):
+        spec = pm_support.spec_revision()
+        config = pm_support.config()
+        payload = json.loads(
+            (pm_support.BACKEND / "fixtures" / "modules-basic.json").read_text(encoding="utf-8")
+        )
+        base = RefineBase(
+            modules=[ModuleContract.model_validate(item) for item in payload["modules"]],
+            tasks=[Task.model_validate(item) for item in payload["tasks"]],
+            module_id="M-BOOK",
+        )
+        prompts = (
+            build_prompt(spec, config),
+            build_prompt(spec, config, scope=PlanningScope.OUTLINE),
+            build_prompt(spec, config, scope=PlanningScope.MODULE_REFINE, base=base),
+        )
+        for prompt in prompts:
+            system = prompt.messages[0]["content"]
+            self.assertIn("规格未写明", system)
+            self.assertIn("assumptions", system)
+            self.assertIn("impact 固定为 low", system)
+            self.assertIn("blocking_questions", system)
+            self.assertNotIn("规格不足时写入 blocking_questions", system)
 
     def test_repair_keeps_original_snapshot_and_bounds_previous_content(self):
         spec = pm_support.spec_revision()
