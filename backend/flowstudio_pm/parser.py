@@ -75,8 +75,8 @@ def _pointer(location: tuple[str | int, ...]) -> str:
     return "".join(f"/{part}" for part in segments)
 
 
-def parse_proposal(response: ProviderResponse) -> TaskProposal:
-    """检查截断和空白，再对整段 JSON 及共享模型进行严格验证。"""
+def decode_object(response: ProviderResponse) -> dict:
+    """统一拒绝跨阶段截断、重复键、非法编码和非有限数。"""
     if response.finish_reason == "length":
         raise ProposalError(RunFailureCode.MODEL_TRUNCATED, "模型回复在输出完成前被截断")
     content = response.content
@@ -102,10 +102,15 @@ def parse_proposal(response: ProviderResponse) -> TaskProposal:
         issue = "JSON 编码、数字或嵌套层级无效"
     if issue:
         raise ProposalError(RunFailureCode.MODEL_SCHEMA, issue)
+    return data
 
+
+def parse_proposal(response: ProviderResponse) -> TaskProposal:
+    """检查截断和空白，再对整段 JSON 及共享模型进行严格验证。"""
+    data = decode_object(response)
     _check_estimate_literal(data)
     try:
-        proposal = TaskProposal.model_validate_json(content, strict=True)
+        proposal = TaskProposal.model_validate_json(response.content, strict=True)
     except ValidationError as error:
         errors = error.errors(include_input=False, include_context=False, include_url=False)
         details = [(_pointer(item["loc"]), item["type"]) for item in errors[:_MAX_REPORTED_ERRORS]]

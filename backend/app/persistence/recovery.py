@@ -1,6 +1,6 @@
 """启动恢复：把未终结的 PlanningRun 标记为 FAILED(PROCESS_INTERRUPTED)。
 
-不自动重发模型请求（避免不可控费用）；重试由用户新建 PlanningRun。
+有检查点的运行可显式继续，并沿用累计预算。
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ def mark_interrupted(session: Session) -> int:
             error_json=dump(
                 {
                     "code": "PROCESS_INTERRUPTED",
-                    "message": "进程在规划完成前退出，本次请求已标记失败；请新建规划请求重试。",
+                    "message": "进程在规划完成前退出。已有检查点时可以继续规划。",
                 }
             ),
         )

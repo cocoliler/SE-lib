@@ -83,6 +83,8 @@ class PlanningRunRow(Base):
     report_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     error_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     usage_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    checkpoint_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    checkpoint_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
 

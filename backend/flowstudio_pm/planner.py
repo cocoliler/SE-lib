@@ -27,6 +27,7 @@ from flowstudio_contracts.constants import MAX_BODY_BYTES, MAX_OUTPUT_TOKENS, RE
 from flowstudio_orchestration import OrchestrationLimitError, compute_input_hash, validate_workflow
 
 from .budget import BudgetError, RunBudget, aggregate_usage
+from .checkpoint import PlanningCheckpoint
 from .parser import ProposalError, parse_proposal, with_blocking_questions
 from .ports import LLMProvider
 from .prompt import build_prompt
@@ -84,6 +85,8 @@ class AttemptDiagnostic:
     provider_failure: ProviderFailureKind | None
     graph_failure: GraphFailure | None = None
     graph_limit: GraphLimit | None = None
+    stage: str | None = None
+    model: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,8 +215,19 @@ async def generate_validated_proposal(
     monotonic: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     estimate_input_tokens: Callable[[Sequence[Message]], int] = estimate_input_tokens,
+    checkpoint: PlanningCheckpoint | None = None,
 ) -> ProposalResult:
     """限时生成并通过 D 校验的内部候选；运行终态和正式保存由应用层处理。"""
+    if mode is PlanningMode.REAL and (
+        checkpoint is not None or getattr(config, "strategy", "auto") == "staged"
+        or getattr(config, "roles", None) is not None
+    ):
+        from .adaptive import generate_adaptive_proposal
+
+        return await generate_adaptive_proposal(
+            spec, config, mode, provider, fixture_id=fixture_id, monotonic=monotonic,
+            sleep=sleep, estimate_input_tokens=estimate_input_tokens, checkpoint=checkpoint,
+        )
     return await _generate_proposal(
         spec, config, mode, provider,
         fixture_id=fixture_id, monotonic=monotonic, sleep=sleep,

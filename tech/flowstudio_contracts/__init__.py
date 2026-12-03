@@ -8,13 +8,18 @@
 from .base import StrictModel, canonical_json, content_hash, sha256_hex
 from .codes import ERROR_HTTP_STATUS, ErrorCode, IssueCode, RunFailureCode
 from .constants import API_PREFIX, PROMPT_VERSION, RULES_VERSION, SCHEMA_VERSION
+from .patches import ApplyTaskPatchRequest, TaskPatch, TaskPatchOperation, TaskPatchPreview, TaskPatchPreviewRequest
 from .planning import (
     Granularity,
     PlanningConfig,
     PlanningMode,
     PlanningPolicy,
+    PlanningProgress,
+    PlanningRoleConfig,
+    PlanningRoles,
     PlanningRun,
     PlanningStatus,
+    PlanningStrategy,
     RunError,
     TokenUsage,
 )
@@ -32,6 +37,7 @@ from .workflow import (
 
 __all__ = [
     "API_PREFIX",
+    "ApplyTaskPatchRequest",
     "AssumptionImpact",
     "DesignSpecContent",
     "ERROR_HTTP_STATUS",
@@ -48,8 +54,12 @@ __all__ = [
     "PlanningConfig",
     "PlanningMode",
     "PlanningPolicy",
+    "PlanningProgress",
+    "PlanningRoleConfig",
+    "PlanningRoles",
     "PlanningRun",
     "PlanningStatus",
+    "PlanningStrategy",
     "Project",
     "RULES_VERSION",
     "Requirement",
@@ -62,6 +72,10 @@ __all__ = [
     "StrictModel",
     "Task",
     "TaskEdge",
+    "TaskPatch",
+    "TaskPatchOperation",
+    "TaskPatchPreview",
+    "TaskPatchPreviewRequest",
     "TaskPriority",
     "TaskProposal",
     "TokenUsage",

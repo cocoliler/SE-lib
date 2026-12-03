@@ -3,11 +3,13 @@ import { createPortal } from 'react-dom';
 import { ApiFailure, backendApi } from './api/client';
 import type {
   Granularity, Layout as RemoteLayout, PlanDerivation, PlanRevision, PlanRevisionSummary, PlanningMode,
-  PlanningPolicy, PlanningRun, Project as RemoteProject, SavePlanRequest, SpecRevision, TaskProposal,
+  PlanningPolicy, PlanningRoles, PlanningRun, PlanningStrategy, Project as RemoteProject, SavePlanRequest, SpecRevision, TaskProposal,
 } from './api/generated/contracts';
 import { decodeLayout, encodeLayout, type Layout } from './layout';
 import { normalizeContractText, validateSpec } from './plan';
+import { cleanPlanningRoles, PlanningRoleOptions, planningStageLabel, strategyLabel } from './planning-options';
 import { emptyLayout, type Project, type Workspace } from './storage';
+import { TaskPatchPanel } from './task-patch-panel';
 
 type Binding = {
   projectId: string;
@@ -61,6 +63,8 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
   const [mode, setMode] = useState<PlanningMode>('REAL');
   const [fixture, setFixture] = useState('diamond');
   const [granularity, setGranularity] = useState<Granularity>('standard');
+  const [strategy, setStrategy] = useState<PlanningStrategy>('auto');
+  const [roles, setRoles] = useState<PlanningRoles>({});
   const [constraints, setConstraints] = useState('');
   const [policyText, setPolicyText] = useState('');
   const [confirmed, setConfirmed] = useState<{ tasks: Workspace['plan']['tasks']; ids: string[] } | null>(null);
@@ -164,6 +168,7 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
   const granularityLabel = granularity === 'coarse' ? '粗略' : granularity === 'fine' ? '细致' : '标准';
   const constraintCount = constraints.split('\n').map((line) => line.trim()).filter(Boolean).length;
   const optionsSummary = granularityLabel + ' · ' + (constraintCount ? constraintCount + ' 条约束' : '无额外约束')
+    + (strategy === 'auto' ? '' : ' · ' + strategyLabel[strategy])
     + (policyText.trim() ? ' · 自定义策略' : '');
 
   function policy(): PlanningPolicy | null {
@@ -191,7 +196,8 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
     const created = await api.startRun({
       spec_revision_id: spec.id, mode, ...(mode === 'TEST' ? { fixture_id: fixture.trim() } : {}),
       config: { model: 'configured-default', granularity,
-        planning_constraints: constraints.split('\n').map((line) => line.trim()).filter(Boolean), policy: policy() },
+        planning_constraints: constraints.split('\n').map((line) => line.trim()).filter(Boolean), policy: policy(),
+        strategy, roles: cleanPlanningRoles(roles) },
     });
     track(created.id);
     await followRun(created.id);
@@ -397,11 +403,15 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
                 <label>任务粒度 <select value={granularity} onChange={(event) => setGranularity(event.target.value as Granularity)}>
                   <option value="coarse">粗略</option><option value="standard">标准</option><option value="fine">细致</option>
                 </select></label>
+                <label>规划路径<select value={strategy} onChange={(event) => setStrategy(event.target.value as PlanningStrategy)}>
+                  {Object.entries(strategyLabel).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select></label>
                 <label>额外约束（每行一项）<textarea value={constraints} onChange={(event) => setConstraints(event.target.value)} /></label>
                 <label>规划策略 JSON<textarea value={policyText} onChange={(event) => {
                   setPolicyText(event.target.value);
                   publish(null);
                 }} /></label>
+                <PlanningRoleOptions roles={roles} onChange={setRoles} />
                 {origin && <p className="muted">当前候选任务使用其规划运行的策略快照。</p>}
               </details>
               <div className="actions">
@@ -420,6 +430,15 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
                     : ' · ' + run.attempt_count + ' 次尝试'}
                 </p>
                 {run.error && <p>{run.error.code} · {run.error.message}</p>}
+                {run.progress && <p>{planningStageLabel(run.progress.stage)} · 已完成 {run.progress.completed_stages?.length ?? 0} 阶段
+                  {' · ' + run.progress.attempt_count + ' 次调用 · 已计入 ' + run.progress.accounted_tokens + ' token'}</p>}
+                {run.status === 'FAILED' && run.error?.code === 'PROCESS_INTERRUPTED' && run.progress && <button
+                  disabled={!!pending || !specMatches || spec?.id !== run.spec_revision_id}
+                  onClick={() => void act(async () => {
+                    const resumed = await api.resumeRun(run.id);
+                    track(resumed.id);
+                    await followRun(resumed.id);
+                  })}>继续分阶段规划</button>}
                 {run.proposal?.blocking_questions.map((question, index) => <p key={index}>{question}</p>)}
                 {run.validation_report?.errors.map((issue, index) => <p key={index}>{issue.path} {issue.message}</p>)}
               </div>}
@@ -518,6 +537,15 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
             <summary>v{viewed.revision}{viewed.name ? ' · ' + viewed.name : ''} · {viewed.source} / {viewed.origin_mode} · {viewed.tasks.length} 项任务</summary>
             <ol>{viewed.ordered_task_ids.map((id) => <li key={id}>{viewed.tasks.find((task) => task.task_id === id)?.name ?? id}</li>)}</ol>
           </details>}
+          {viewed && viewed.id === head?.id && <TaskPatchPanel key={viewed.id} revision={viewed} act={act}
+            previewPatch={(data) => api.previewTaskPatch(viewed.id, data)}
+            applyPatch={async (data) => {
+              const revision = await api.applyTaskPatch(viewed.id, data);
+              setHead(revision);
+              setHistory((items) => [revision, ...items.filter((item) => item.id !== revision.id)]);
+              await openVersion(revision.id);
+              setMessage('补丁已保存为计划 v' + revision.revision + '。');
+            }} />}
         </details>
       </>}
     </fieldset>

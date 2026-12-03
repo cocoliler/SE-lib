@@ -29,6 +29,8 @@ class PlanningQueue:
         self._queue: queue.Queue[str] = queue.Queue(maxsize=self.capacity)
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
+        # 生产者在同一个临界区确认容量、提交数据库和入队。
+        self.admission_lock = threading.Lock()
 
     @property
     def pending(self) -> int:

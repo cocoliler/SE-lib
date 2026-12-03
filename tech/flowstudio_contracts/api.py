@@ -14,6 +14,7 @@ from pydantic import Field, model_validator
 from .base import BodyText, Identifier, StrictModel, Uuid, enum_value, text
 from .codes import ErrorCode
 from .constants import API_PREFIX, MAX_PLAN_REVISION_NAME, PAGE_SIZE_MAX
+from .patches import ApplyTaskPatchRequest, TaskPatchPreview, TaskPatchPreviewRequest
 from .planning import PlanningConfig, PlanningMode, PlanningPolicy, PlanningRun, PlanningRunCreated
 from .spec import DesignSpecContent
 from .tasks import Task
@@ -178,6 +179,10 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("get", "/planning-runs/{run_id}/tasks", "getPlanningRunTasks", "读取已通过校验的候选任务", 200,
               PlanningRunTasksResponse,
               error_codes=(ErrorCode.NOT_FOUND, ErrorCode.RESULT_NOT_READY), tags=("planning",)),
+    Operation("post", "/planning-runs/{run_id}/resume", "resumePlanningRun", "续跑已有阶段检查点", 202,
+              PlanningRunCreated,
+              error_codes=(ErrorCode.NOT_FOUND, ErrorCode.RESULT_NOT_READY, ErrorCode.IDEMPOTENCY_CONFLICT,
+                           ErrorCode.QUEUE_FULL), tags=("planning",)),
     Operation("post", "/orchestrations", "orchestratePlan", "确定性拓扑分层与并行批次", 200, PlanDerivation,
               OrchestrationRequest,
               error_codes=(ErrorCode.VALIDATION_FAILED, ErrorCode.NOT_FOUND), tags=("orchestration",)),
@@ -195,6 +200,14 @@ OPERATIONS: tuple[Operation, ...] = (
               PlanRevisionSummaryPage, None, PAGE_PARAMETERS, tags=("plans",)),
     Operation("get", "/plan-revisions/{revision_id}", "getPlanRevision", "读取计划版本全文", 200, PlanRevision,
               error_codes=(ErrorCode.NOT_FOUND,), tags=("plans",)),
+    Operation("post", "/plan-revisions/{revision_id}/task-patch-previews", "previewTaskPatch", "生成局部任务补丁并校验整图",
+              200, TaskPatchPreview, TaskPatchPreviewRequest,
+              error_codes=(ErrorCode.NOT_FOUND, ErrorCode.REVISION_CONFLICT, ErrorCode.IDEMPOTENCY_CONFLICT,
+                           ErrorCode.VALIDATION_FAILED), tags=("plans",)),
+    Operation("post", "/plan-revisions/{revision_id}/task-patch-applications", "applyTaskPatch", "复核并保存补丁后的计划版本",
+              201, PlanRevision, ApplyTaskPatchRequest,
+              error_codes=(ErrorCode.NOT_FOUND, ErrorCode.REVISION_CONFLICT, ErrorCode.IDEMPOTENCY_CONFLICT,
+                           ErrorCode.VALIDATION_FAILED), tags=("plans",)),
     Operation("get", "/plan-revisions/{revision_id}/layout", "getLayout", "读取画布布局", 200, Layout,
               error_codes=(ErrorCode.NOT_FOUND,), tags=("layout",)),
     Operation("put", "/plan-revisions/{revision_id}/layout", "putLayout", "独立更新画布布局", 200, Layout,

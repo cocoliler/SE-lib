@@ -10,6 +10,7 @@ from typing import Final
 from pydantic import BaseModel
 
 from .api import ErrorEnvelope, OPERATIONS
+from .patches import TaskPatch, TaskPatchPreview
 from .planning import PlanningPolicy, PlanningRun, PlanningRunCreated
 from .spec import DesignSpecContent
 from .tasks import TaskProposal
@@ -19,6 +20,8 @@ from .workflow import ExportBundle, Layout, PlanDerivation, PlanRevision, Projec
 SCHEMA_EXPORTS: Final[dict[str, type[BaseModel]]] = {
     "design-spec": DesignSpecContent,
     "task-proposal": TaskProposal,
+    "task-patch": TaskPatch,
+    "task-patch-preview": TaskPatchPreview,
     "planning-policy": PlanningPolicy,
     "planning-run": PlanningRun,
     "planning-run-created": PlanningRunCreated,

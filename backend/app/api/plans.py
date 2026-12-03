@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
+from threading import Lock
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
@@ -16,14 +18,23 @@ from flowstudio_contracts.api import (
     SavePlanResponse,
     SavePlanRevisionRequest,
 )
+from flowstudio_contracts.patches import ApplyTaskPatchRequest, TaskPatchPreview, TaskPatchPreviewRequest
 from flowstudio_contracts.workflow import ExportBundle
-from ..application import plan_service
+from ..application import plan_service, task_patch_service
 from ..errors import make_issue, validation_failed
 from ..persistence import repos
 from . import idempotency as idem
 from .deps import get_session, page_params
 
 router = APIRouter(tags=["plans"])
+_PATCH_COMMAND_LOCKS = tuple(Lock() for _ in range(64))
+
+
+def _patch_command_lock(context: idem.IdempotencyContext):
+    # 共享同一命令键的本地请求只执行一次，避免预览重复调用模型。
+    if context.key is None:
+        return nullcontext()
+    return _PATCH_COMMAND_LOCKS[hash((context.scope, context.key)) % len(_PATCH_COMMAND_LOCKS)]
 
 
 @router.post("/projects/{project_id}/plans", response_model=SavePlanResponse, status_code=201)
@@ -81,6 +92,42 @@ def list_revisions(
 @router.get("/plan-revisions/{revision_id}", response_model=PlanRevision)
 def get_revision(revision_id: str, session: Session = Depends(get_session)):
     return plan_service.get_revision_or_404(session, revision_id)
+
+
+@router.post("/plan-revisions/{revision_id}/task-patch-previews", response_model=TaskPatchPreview)
+def preview_task_patch(
+    revision_id: str,
+    payload: TaskPatchPreviewRequest,
+    request: Request,
+    session: Session = Depends(get_session),
+):
+    context = idem.read(request, payload)
+    with _patch_command_lock(context):
+        cached = idem.replay(session, context)
+        if cached is not None:
+            return cached
+        preview = task_patch_service.preview(session, revision_id, payload, request.app.state.settings)
+        idem.store(session, context, 200, preview.model_dump(mode="json"))
+        session.commit()
+        return preview
+
+
+@router.post("/plan-revisions/{revision_id}/task-patch-applications", response_model=PlanRevision, status_code=201)
+def apply_task_patch(
+    revision_id: str,
+    payload: ApplyTaskPatchRequest,
+    request: Request,
+    session: Session = Depends(get_session),
+):
+    context = idem.read(request, payload)
+    with _patch_command_lock(context):
+        cached = idem.replay(session, context)
+        if cached is not None:
+            return cached
+        revision = task_patch_service.apply(session, revision_id, payload)
+        idem.store(session, context, 201, revision.model_dump(mode="json"))
+        session.commit()
+        return revision
 
 
 @router.get("/plan-revisions/{revision_id}/layout", response_model=Layout)

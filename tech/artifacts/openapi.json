@@ -37,6 +37,45 @@
         "title": "ApiError",
         "type": "object"
       },
+      "ApplyTaskPatchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed_assumption_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Confirmed Assumption Ids",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/TaskPatch"
+          }
+        },
+        "required": [
+          "patch",
+          "confirmed_assumption_ids"
+        ],
+        "title": "ApplyTaskPatchRequest",
+        "type": "object"
+      },
       "AssumptionImpact": {
         "enum": [
           "low",
@@ -1096,6 +1135,21 @@
               }
             ],
             "default": null
+          },
+          "roles": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanningRoles"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "strategy": {
+            "$ref": "#/components/schemas/PlanningStrategy",
+            "default": "auto"
           }
         },
         "required": [
@@ -1216,6 +1270,131 @@
         "title": "PlanningPolicy",
         "type": "object"
       },
+      "PlanningProgress": {
+        "additionalProperties": false,
+        "description": "当前运行可展示的阶段记录，独立于内部检查点内容。",
+        "properties": {
+          "accounted_tokens": {
+            "minimum": 0,
+            "title": "Accounted Tokens",
+            "type": "integer"
+          },
+          "attempt_count": {
+            "maximum": 3,
+            "minimum": 0,
+            "title": "Attempt Count",
+            "type": "integer"
+          },
+          "completed_stages": {
+            "items": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Completed Stages",
+            "type": "array"
+          },
+          "stage": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "attempt_count",
+          "accounted_tokens"
+        ],
+        "title": "PlanningProgress",
+        "type": "object"
+      },
+      "PlanningRoleConfig": {
+        "additionalProperties": false,
+        "description": "单阶段角色配置，随规划运行冻结。",
+        "properties": {
+          "capabilities": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "maxLength": 1200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Instructions"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model"
+          }
+        },
+        "title": "PlanningRoleConfig",
+        "type": "object"
+      },
+      "PlanningRoles": {
+        "additionalProperties": false,
+        "properties": {
+          "planner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanningRoleConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "refiner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanningRoleConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "reviewer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanningRoleConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "PlanningRoles",
+        "type": "object"
+      },
       "PlanningRun": {
         "additionalProperties": false,
         "description": "单次规划请求。SUCCEEDED 只表示候选通过结构/图校验，不代表已保存或已执行。",
@@ -1280,6 +1459,17 @@
           },
           "mode": {
             "$ref": "#/components/schemas/PlanningMode"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanningProgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "proposal": {
             "anyOf": [
@@ -1402,6 +1592,15 @@
           "FAILED"
         ],
         "title": "PlanningStatus",
+        "type": "string"
+      },
+      "PlanningStrategy": {
+        "enum": [
+          "auto",
+          "direct",
+          "staged"
+        ],
+        "title": "PlanningStrategy",
         "type": "string"
       },
       "Position": {
@@ -2220,6 +2419,173 @@
         "title": "TaskInput",
         "type": "object"
       },
+      "TaskPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "base_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Base Hash",
+            "type": "string"
+          },
+          "base_plan_revision_id": {
+            "format": "uuid",
+            "title": "Base Plan Revision Id",
+            "type": "string"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/TaskPatchOperation"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Operations",
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "spec_revision_id": {
+            "format": "uuid",
+            "title": "Spec Revision Id",
+            "type": "string"
+          },
+          "target_task_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Target Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "base_plan_revision_id",
+          "base_hash",
+          "spec_revision_id",
+          "target_task_id",
+          "operations",
+          "reason"
+        ],
+        "title": "TaskPatch",
+        "type": "object"
+      },
+      "TaskPatchOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "enum": [
+              "replace",
+              "add"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          }
+        },
+        "required": [
+          "op",
+          "task"
+        ],
+        "title": "TaskPatchOperation",
+        "type": "object"
+      },
+      "TaskPatchPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "affected_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "title": "Affected Task Ids",
+            "type": "array"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/TaskPatch"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenUsage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "validation_report": {
+            "$ref": "#/components/schemas/ValidationReport"
+          }
+        },
+        "required": [
+          "patch",
+          "validation_report",
+          "affected_task_ids"
+        ],
+        "title": "TaskPatchPreview",
+        "type": "object"
+      },
+      "TaskPatchPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "base_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Base Hash",
+            "type": "string"
+          },
+          "instructions": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PlanningMode"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Model"
+          },
+          "target_task_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Target Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_hash",
+          "target_task_id",
+          "instructions",
+          "mode"
+        ],
+        "title": "TaskPatchPreviewRequest",
+        "type": "object"
+      },
       "TaskPriority": {
         "enum": [
           "high",
@@ -2700,6 +3066,172 @@
         ]
       }
     },
+    "/api/v1/plan-revisions/{revision_id}/task-patch-applications": {
+      "post": {
+        "operationId": "applyTaskPatch",
+        "parameters": [
+          {
+            "description": "UUID",
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "写命令幂等键（UUID 字符串）；同键异内容返回 409",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyTaskPatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRevision"
+                }
+              }
+            },
+            "description": "201 成功"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "REVISION_CONFLICT、IDEMPOTENCY_CONFLICT"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "VALIDATION_FAILED"
+          }
+        },
+        "summary": "复核并保存补丁后的计划版本",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/v1/plan-revisions/{revision_id}/task-patch-previews": {
+      "post": {
+        "operationId": "previewTaskPatch",
+        "parameters": [
+          {
+            "description": "UUID",
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "写命令幂等键（UUID 字符串）；同键异内容返回 409",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskPatchPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskPatchPreview"
+                }
+              }
+            },
+            "description": "200 成功"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "REVISION_CONFLICT、IDEMPOTENCY_CONFLICT"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "VALIDATION_FAILED"
+          }
+        },
+        "summary": "生成局部任务补丁并校验整图",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
     "/api/v1/planning-runs": {
       "post": {
         "operationId": "createPlanningRun",
@@ -2801,6 +3333,79 @@
           }
         },
         "summary": "查询规划运行与诊断",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/api/v1/planning-runs/{run_id}/resume": {
+      "post": {
+        "operationId": "resumePlanningRun",
+        "parameters": [
+          {
+            "description": "UUID",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "写命令幂等键（UUID 字符串）；同键异内容返回 409",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningRunCreated"
+                }
+              }
+            },
+            "description": "202 成功"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "RESULT_NOT_READY、IDEMPOTENCY_CONFLICT"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "QUEUE_FULL"
+          }
+        },
+        "summary": "续跑已有阶段检查点",
         "tags": [
           "planning"
         ]

@@ -239,6 +239,21 @@
             }
           ],
           "default": null
+        },
+        "roles": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanningRoles"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "strategy": {
+          "$ref": "#/$defs/PlanningStrategy",
+          "default": "auto"
         }
       },
       "required": [
@@ -359,6 +374,131 @@
       "title": "PlanningPolicy",
       "type": "object"
     },
+    "PlanningProgress": {
+      "additionalProperties": false,
+      "description": "当前运行可展示的阶段记录，独立于内部检查点内容。",
+      "properties": {
+        "accounted_tokens": {
+          "minimum": 0,
+          "title": "Accounted Tokens",
+          "type": "integer"
+        },
+        "attempt_count": {
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Attempt Count",
+          "type": "integer"
+        },
+        "completed_stages": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Completed Stages",
+          "type": "array"
+        },
+        "stage": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage",
+        "attempt_count",
+        "accounted_tokens"
+      ],
+      "title": "PlanningProgress",
+      "type": "object"
+    },
+    "PlanningRoleConfig": {
+      "additionalProperties": false,
+      "description": "单阶段角色配置，随规划运行冻结。",
+      "properties": {
+        "capabilities": {
+          "items": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "instructions": {
+          "anyOf": [
+            {
+              "maxLength": 1200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Instructions"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        }
+      },
+      "title": "PlanningRoleConfig",
+      "type": "object"
+    },
+    "PlanningRoles": {
+      "additionalProperties": false,
+      "properties": {
+        "planner": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanningRoleConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "refiner": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanningRoleConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reviewer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanningRoleConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "PlanningRoles",
+      "type": "object"
+    },
     "PlanningStatus": {
       "enum": [
         "QUEUED",
@@ -368,6 +508,15 @@
         "FAILED"
       ],
       "title": "PlanningStatus",
+      "type": "string"
+    },
+    "PlanningStrategy": {
+      "enum": [
+        "auto",
+        "direct",
+        "staged"
+      ],
+      "title": "PlanningStrategy",
       "type": "string"
     },
     "RunError": {
@@ -920,6 +1069,17 @@
     },
     "mode": {
       "$ref": "#/$defs/PlanningMode"
+    },
+    "progress": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanningProgress"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "proposal": {
       "anyOf": [

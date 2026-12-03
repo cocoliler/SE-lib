@@ -1,8 +1,8 @@
 import type {
-  CreatePlanningRunRequest, ErrorEnvelope, Layout, LayoutWriteRequest, OrchestrationRequest,
+  ApplyTaskPatchRequest, CreatePlanningRunRequest, ErrorEnvelope, Layout, LayoutWriteRequest, OrchestrationRequest,
   PlanDerivation, PlanRevision, PlanRevisionSummaryPage, PlanningRun, PlanningRunCreated,
   PlanningRunTasksResponse, Project, ProjectPage, SavePlanRequest, SavePlanResponse,
-  SavePlanRevisionRequest, SpecRevision, SpecRevisionPage, SpecRevisionWriteRequest,
+  SavePlanRevisionRequest, SpecRevision, SpecRevisionPage, SpecRevisionWriteRequest, TaskPatchPreview, TaskPatchPreviewRequest,
 } from './generated/contracts';
 
 export class ApiFailure extends Error {
@@ -15,18 +15,18 @@ export function backendApi(signal: AbortSignal) {
   // A retry after a lost response must reuse the original command key.
   const keys = new Map<string, string>();
 
-  async function request<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
+  async function request<T>(path: string, method = 'GET', data?: unknown, timeout = 15000): Promise<T> {
     const body = data === undefined ? undefined : JSON.stringify(data);
     const headers: Record<string, string> = { Accept: 'application/json' };
     const command = method + ' ' + path + '\n' + body;
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (method !== 'GET') {
       const key = keys.get(command) ?? crypto.randomUUID();
       keys.set(command, key);
       headers['Idempotency-Key'] = key;
     }
     const response = await fetch('/api/v1' + path, {
-      method, body, headers, signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      method, body, headers, signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
     });
     const json = response.headers.get('content-type')?.includes('application/json')
       ? await response.json() : null;
@@ -47,6 +47,7 @@ export function backendApi(signal: AbortSignal) {
       request<SpecRevision>('/projects/' + id + '/spec-revisions', 'POST', data),
     startRun: (data: CreatePlanningRunRequest) => request<PlanningRunCreated>('/planning-runs', 'POST', data),
     run: (id: string) => request<PlanningRun>('/planning-runs/' + id),
+    resumeRun: (id: string) => request<PlanningRunCreated>('/planning-runs/' + id + '/resume', 'POST'),
     tasks: (id: string) => request<PlanningRunTasksResponse>('/planning-runs/' + id + '/tasks'),
     orchestrate: (data: OrchestrationRequest) => request<PlanDerivation>('/orchestrations', 'POST', data),
     createPlan: (id: string, data: SavePlanRequest) =>
@@ -55,6 +56,10 @@ export function backendApi(signal: AbortSignal) {
       request<PlanRevision>('/plans/' + id + '/revisions', 'POST', data),
     history: (id: string, cursor?: string) => request<PlanRevisionSummaryPage>('/plans/' + id + '/revisions' + page(cursor)),
     revision: (id: string) => request<PlanRevision>('/plan-revisions/' + id),
+    previewTaskPatch: (id: string, data: TaskPatchPreviewRequest) =>
+      request<TaskPatchPreview>('/plan-revisions/' + id + '/task-patch-previews', 'POST', data, 70000),
+    applyTaskPatch: (id: string, data: ApplyTaskPatchRequest) =>
+      request<PlanRevision>('/plan-revisions/' + id + '/task-patch-applications', 'POST', data),
     layout: (id: string) => request<Layout>('/plan-revisions/' + id + '/layout'),
     saveLayout: (id: string, data: LayoutWriteRequest) =>
       request<Layout>('/plan-revisions/' + id + '/layout', 'PUT', data),

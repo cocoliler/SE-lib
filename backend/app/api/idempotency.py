@@ -31,10 +31,11 @@ class IdempotencyContext:
         return self.key is not None
 
 
-def read(request: Request, body: BaseModel) -> IdempotencyContext:
+def read(request: Request, body: BaseModel | dict | None) -> IdempotencyContext:
     scope = f"{request.method} {request.url.path}"
     key = request.headers.get("Idempotency-Key")
-    body_hash = sha256_hex(body.model_dump(mode="json", by_alias=True))
+    data = body.model_dump(mode="json", by_alias=True) if isinstance(body, BaseModel) else body
+    body_hash = sha256_hex(data if data is not None else {})
     if key is not None:
         try:
             uuid.UUID(key)

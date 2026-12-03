@@ -18,7 +18,10 @@ scope 为 HTTP 方法+资源路径。GET 不产生新版本。无用户鉴权系
 | POST /spec-validations | {content:DesignSpecContent} | 200 ValidationReport；不能解析请求则422 |
 | POST /planning-runs | {spec_revision_id,mode,config:{granularity,model,planning_constraints,policy?},fixture_id?} | 202 {id,status:"QUEUED",poll_url}；TEST必须fixture，REAL禁止fixture |
 | GET /planning-runs/{id} | 无 | 200 PlanningRun，proposal/report 可空，终态附结果或error |
+| POST /planning-runs/{run_id}/resume | 无 | 202 PlanningRunCreated。有持久化检查点的中断 REAL 运行可以继续，沿用同一运行和预算 |
 | GET /planning-runs/{id}/tasks | 无 | 200 {tasks:Task[]}；未SUCCEEDED返回409 RESULT_NOT_READY |
+| POST /plan-revisions/{revision_id}/task-patch-previews | TaskPatchPreviewRequest | 200 TaskPatchPreview，包含冻结版本引用、候选补丁、影响范围及验证报告 |
+| POST /plan-revisions/{revision_id}/task-patch-applications | ApplyTaskPatchRequest | 201 PlanRevision。重验补丁范围、图和版本；旧版或内容哈希冲突返回 409 |
 | POST /orchestrations | {spec_revision_id,policy?,tasks:Task[]} | 200 {input_hash,edges,execution_stages,parallel_batches,ordered_task_ids,validation_report}；无效仍200 report.valid=false，派生结果空 |
 | POST /workflow-validations | 同上 | 200 ValidationReport（复用同一build，不复制规则） |
 | POST /projects/{id}/plans | {spec_revision_id,planning_run_id?,policy?,tasks,confirmed_assumption_ids:[],layout?} | 201 {plan_id,revision:PlanRevision}；来源服务端推导，重算后不合法422 |

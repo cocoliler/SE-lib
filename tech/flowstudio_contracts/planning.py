@@ -20,6 +20,12 @@ class Granularity(StrEnum):
     FINE = "fine"
 
 
+class PlanningStrategy(StrEnum):
+    AUTO = "auto"
+    DIRECT = "direct"
+    STAGED = "staged"
+
+
 class PlanningMode(StrEnum):
     REAL = "REAL"
     TEST = "TEST"
@@ -83,6 +89,20 @@ class PlanningPolicy(StrictModel):
         return self
 
 
+class PlanningRoleConfig(StrictModel):
+    """单阶段角色配置，随规划运行冻结。"""
+
+    model: text(1, 120) | None = None
+    capabilities: Annotated[list[text(1, 100)], Field(max_length=12)] = Field(default_factory=list)
+    instructions: text(1, 1200) | None = None
+
+
+class PlanningRoles(StrictModel):
+    planner: PlanningRoleConfig | None = None
+    refiner: PlanningRoleConfig | None = None
+    reviewer: PlanningRoleConfig | None = None
+
+
 class PlanningConfig(StrictModel):
     """请求侧规划参数；服务端解析模型别名后写入快照。"""
 
@@ -90,6 +110,8 @@ class PlanningConfig(StrictModel):
     granularity: enum_value(Granularity)
     planning_constraints: Annotated[list[BodyText], Field(max_length=MAX_SPEC_CONSTRAINTS)]
     policy: PlanningPolicy | None = None
+    strategy: enum_value(PlanningStrategy) = PlanningStrategy.AUTO
+    roles: PlanningRoles | None = None
 
 
 class TokenUsage(StrictModel):
@@ -122,6 +144,15 @@ class RunError(StrictModel):
         return self
 
 
+class PlanningProgress(StrictModel):
+    """当前运行可展示的阶段记录，独立于内部检查点内容。"""
+
+    stage: text(1, 120)
+    completed_stages: list[text(1, 120)] = Field(default_factory=list)
+    attempt_count: Annotated[int, Field(ge=0, le=MAX_PLANNING_ATTEMPTS)]
+    accounted_tokens: Annotated[int, Field(ge=0)]
+
+
 class PlanningRun(StrictModel):
     """单次规划请求。SUCCEEDED 只表示候选通过结构/图校验，不代表已保存或已执行。"""
 
@@ -139,6 +170,7 @@ class PlanningRun(StrictModel):
     created_at: UtcTimestamp
     started_at: UtcTimestamp | None = None
     finished_at: UtcTimestamp | None = None
+    progress: PlanningProgress | None = None
 
     @model_validator(mode="after")
     def _status_consistency(self) -> PlanningRun:
@@ -176,9 +208,13 @@ __all__ = [
     "PlanningConfig",
     "PlanningMode",
     "PlanningPolicy",
+    "PlanningProgress",
+    "PlanningRoleConfig",
+    "PlanningRoles",
     "PlanningRun",
     "PlanningRunCreated",
     "PlanningStatus",
+    "PlanningStrategy",
     "RunError",
     "StageEdge",
     "TokenUsage",

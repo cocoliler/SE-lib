@@ -157,22 +157,44 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
       const select = document.querySelector('select[aria-label="规划模式"]');
       select.value = 'TEST';
       select.dispatchEvent(new Event('change', { bubbles: true }));
+      const options = document.querySelector('.backend-planning-options');
+      options.open = true;
+      const strategy = [...options.querySelectorAll('select')].find((item) => [...item.options].some((option) => option.value === 'staged'));
+      strategy.value = 'staged';
+      strategy.dispatchEvent(new Event('change', { bubbles: true }));
+      const roles = options.querySelector('details');
+      roles.open = true;
+      const reviewer = [...roles.querySelectorAll('details')].find((item) => item.firstElementChild.textContent === '审查者');
+      reviewer.open = true;
+      const instructions = reviewer.querySelector('textarea');
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(instructions), 'value').set.call(instructions, '核对必需需求覆盖');
+      instructions.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await evaluate(() => {
       const fetchFromBackend = window.fetch.bind(window);
       let interrupt = true;
-      window.fetch = (url, options) => {
+      window.fetch = async (url, options) => {
         if (interrupt && String(url).startsWith('/api/v1/planning-runs/') && options.method === 'GET') {
           interrupt = false;
           return Promise.reject(new TypeError('模拟断线'));
         }
-        return fetchFromBackend(url, options);
+        const reply = await fetchFromBackend(url, options);
+        if (url === '/api/v1/planning-runs' && options.method === 'POST' && reply.ok) {
+          window.testPlanningRun = (await reply.clone().json()).id;
+        }
+        return reply;
       };
     });
     await click('发起规划');
     await text('继续查询规划结果');
     await click('继续查询规划结果');
     await text('规划完成');
+    const config = await evaluate(async () => {
+      const response = await fetch('/api/v1/planning-runs/' + window.testPlanningRun, { method: 'GET' });
+      return (await response.json()).config_snapshot;
+    });
+    assert.equal(config.strategy, 'staged');
+    assert.equal(config.roles.reviewer.instructions, '核对必需需求覆盖');
     await text('用 4 项候选任务替换当前草稿');
     await click('用 4 项候选任务替换当前草稿');
     await click('服务端编排');
@@ -253,6 +275,36 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     await click('回到当前草稿');
     await until(() => evaluate(() => !document.querySelector('.version-banner')), '回到当前草稿后隐藏只读提示');
     assert.equal(await saveDisabled(), false, '回到当前草稿后可以保存计划版本');
+    await evaluate(() => {
+      const select = document.querySelector('select[aria-label="服务端计划历史"]');
+      select.value = [...select.options].find((option) => option.textContent.startsWith('v2 · 补充验收')).value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await text('正在查看服务端计划 v2 · 补充验收');
+    await evaluate(() => {
+      const section = [...document.querySelectorAll('.backend-versions details')]
+        .find((item) => item.firstElementChild.textContent === '局部细化 · v2');
+      section.open = true;
+      const picker = section.querySelector('select');
+      picker.value = 'A';
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+      const instructions = section.querySelector('textarea');
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(instructions), 'value').set.call(instructions, '核对提交后的重复请求');
+      instructions.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click('生成补丁预览');
+    await text('整图校验通过');
+    await text('影响任务 A');
+    await click('应用补丁并保存新版本');
+    await text('补丁已保存为计划 v3');
+    const patched = await evaluate(async () => {
+      const response = await fetch(document.querySelector('.backend-panel a').href);
+      return response.json();
+    });
+    assert.equal(patched.plan_revision.revision, 3);
+    assert.match(patched.plan_revision.tasks.find((item) => item.task_id === 'A').description, /核对提交后的重复请求/);
+    assert.deepEqual(patched.plan_revision.tasks.filter((item) => item.task_id !== 'A'),
+      bundle.plan_revision.tasks.filter((item) => item.task_id !== 'A'));
   }
 
   await cdp.command('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port });

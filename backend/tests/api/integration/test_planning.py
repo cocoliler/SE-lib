@@ -143,8 +143,10 @@ def test_default_engine_repairs_graph_with_configured_provider(settings, monkeyp
                 task["description"] = "检查数据边界" * 160
         else:
             material = json.loads(payload["messages"][1]["content"])
-            assert material["repair"]["kind"] == "graph"
-            assert any(issue["code"] == "MISSING_DEPENDENCY" for issue in material["repair"]["issues"])
+            assert material["stage"] == "repair"
+            assert material["selected_task_ids"] == [proposal["tasks"][1]["task_id"]]
+            assert any(issue["code"] == "MISSING_DEPENDENCY" for issue in material["issues"])
+            proposal["tasks"] = [proposal["tasks"][1]]
         return httpx.Response(200, json={
             "choices": [{
                 "finish_reason": "stop",

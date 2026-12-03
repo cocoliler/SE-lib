@@ -27,11 +27,15 @@ class BudgetError(Exception):
 class RunBudget:
     """运行内同步扣账；每个实际请求各记一笔，完成后只结算一次。"""
 
-    def __init__(self, monotonic: Callable[[], float], *, elapsed_before_start: float = 0.0) -> None:
+    def __init__(
+        self, monotonic: Callable[[], float], *, elapsed_before_start: float = 0.0,
+        dynamic_output: bool = False,
+    ) -> None:
         self.monotonic = monotonic
         self.deadline = monotonic() + PLANNING_DEADLINE_SECONDS - elapsed_before_start
         self.attempt_count = 0
         self.accounted_tokens = 0
+        self.dynamic_output = dynamic_output
 
     @property
     def remaining_seconds(self) -> float:
@@ -54,7 +58,7 @@ class RunBudget:
             raise BudgetError(RunFailureCode.MODEL_TIMEOUT, "规划已达到总截止时间")
         if not self.has_attempts:
             raise BudgetError(RunFailureCode.MODEL_BUDGET, "规划已达到模型尝试上限")
-        reserved = input_tokens + MAX_OUTPUT_TOKENS
+        reserved = input_tokens + (output_tokens if self.dynamic_output else MAX_OUTPUT_TOKENS)
         if input_tokens + output_tokens > limits.context_tokens:
             raise BudgetError(RunFailureCode.MODEL_BUDGET, "模型请求超过所配置的上下文窗口")
         if self.accounted_tokens + reserved > TOKEN_RESERVE_PER_RUN:

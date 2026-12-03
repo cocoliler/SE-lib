@@ -10,6 +10,29 @@ async function load(path) {
 }
 const { assessPlan, emptyPlan, emptySpec, linkError, newTask, planState, removeTask, validateSpec, validatePlanStructure, validateTaskProposal, normalizeContractText } = await load('src/plan.ts');
 const { createProject, readProjects, writeProjects, snapshot, readJson } = await load('src/storage.ts');
+const { cleanPlanningRoles } = await load('src/planning-options.tsx');
+const { patchAssumptions } = await load('src/task-patch-panel.tsx');
+
+test('规划角色设置规范化空字段并拦截超出契约的能力描述', () => {
+  assert.equal(cleanPlanningRoles({ planner: { model: ' ', capabilities: [' '], instructions: ' ' } }), null);
+  assert.deepEqual(cleanPlanningRoles({ planner: { capabilities: ['权限 ', ' ', '并发'], instructions: '核查条件 ' } }), {
+    planner: { model: null, capabilities: ['权限', '并发'], instructions: '核查条件' },
+  });
+  assert.throws(() => cleanPlanningRoles({ reviewer: { capabilities: Array(13).fill('复核') } }), /最多配置 12 项能力/);
+});
+
+test('补丁保留未改动假设的确认，要求重新确认同 ID 但修改过的内容', () => {
+  const original = { id: 'AS1', text: '原条件', impact: 'low' };
+  const previous = { id: 'AS2', text: '保持的条件', impact: 'low' };
+  const base = {
+    tasks: [{ ...task('A'), assumptions: [original] }, { ...task('B'), assumptions: [previous] }],
+    confirmed_assumption_ids: ['AS1', 'AS2'],
+  };
+  const revised = { ...task('A'), assumptions: [{ ...original, text: '修改后的条件' }] };
+  const result = patchAssumptions(base, { operations: [{ op: 'replace', task: revised }] });
+  assert.equal(result.critical.length, 0);
+  assert.deepEqual(result.low.map((item) => [item.id, item.previouslyConfirmed]), [['AS1', false], ['AS2', true]]);
+});
 
 test('空项目不包含规格和任务，空计划不报错', () => {
   const { workspace } = createProject('本地项目');

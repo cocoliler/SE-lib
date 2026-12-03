@@ -10,6 +10,12 @@ export type ApiError = {
   request_id: string;
 };
 
+export type ApplyTaskPatchRequest = {
+  patch: TaskPatch;
+  name?: string | null;
+  confirmed_assumption_ids: string[];
+};
+
 export type AssumptionImpact = "low" | "critical";
 
 export type CanvasNote = {
@@ -176,6 +182,8 @@ export type PlanningConfig = {
   granularity: Granularity;
   planning_constraints: string[];
   policy?: PlanningPolicy | null;
+  strategy?: PlanningStrategy;
+  roles?: PlanningRoles | null;
 };
 
 export type PlanningMode = "REAL" | "TEST";
@@ -188,6 +196,25 @@ export type PlanningPolicy = {
   allowed_categories: string[] | null;
   allowed_stage_edges: StageEdge[] | null;
   required_categories: string[];
+};
+
+export type PlanningProgress = {
+  stage: string;
+  completed_stages?: string[];
+  attempt_count: number;
+  accounted_tokens: number;
+};
+
+export type PlanningRoleConfig = {
+  model?: string | null;
+  capabilities?: string[];
+  instructions?: string | null;
+};
+
+export type PlanningRoles = {
+  planner?: PlanningRoleConfig | null;
+  refiner?: PlanningRoleConfig | null;
+  reviewer?: PlanningRoleConfig | null;
 };
 
 export type PlanningRun = {
@@ -205,6 +232,7 @@ export type PlanningRun = {
   created_at: string;
   started_at?: string | null;
   finished_at?: string | null;
+  progress?: PlanningProgress | null;
 };
 
 export type PlanningRunCreated = {
@@ -218,6 +246,8 @@ export type PlanningRunTasksResponse = {
 };
 
 export type PlanningStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "NEEDS_INPUT" | "FAILED";
+
+export type PlanningStrategy = "auto" | "direct" | "staged";
 
 export type Position = {
   x: number;
@@ -350,6 +380,36 @@ export type TaskInput = {
   kind: "task";
   task_id: string;
   deliverable_id: string;
+};
+
+export type TaskPatch = {
+  schema_version: "1.0";
+  base_plan_revision_id: string;
+  base_hash: string;
+  spec_revision_id: string;
+  target_task_id: string;
+  operations: TaskPatchOperation[];
+  reason: string;
+};
+
+export type TaskPatchOperation = {
+  op: "replace" | "add";
+  task: Task;
+};
+
+export type TaskPatchPreview = {
+  patch: TaskPatch;
+  validation_report: ValidationReport;
+  affected_task_ids: string[];
+  usage?: TokenUsage | null;
+};
+
+export type TaskPatchPreviewRequest = {
+  base_hash: string;
+  target_task_id: string;
+  instructions: string;
+  mode: PlanningMode;
+  model?: string | null;
 };
 
 export type TaskPriority = "high" | "medium" | "low";

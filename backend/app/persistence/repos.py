@@ -259,6 +259,7 @@ def planning_run_model(row: PlanningRunRow) -> PlanningRun:
     status = PlanningStatus(row.status)
     proposal = TaskProposal.model_validate(load(row.proposal_json)) if row.proposal_json else None
     error = _run_error(load(row.error_json)) if row.error_json else None
+    checkpoint = load(row.checkpoint_json) if row.checkpoint_json else None
     # 兼容旧版 TEST 已落库的 critical-only 记录；轮询不回写历史数据。
     if (
         mode is PlanningMode.TEST
@@ -285,6 +286,10 @@ def planning_run_model(row: PlanningRunRow) -> PlanningRun:
         if row.report_json
         else None,
         created_at=row.created_at,
+        progress=(
+            {key: checkpoint[key] for key in ("stage", "completed_stages", "attempt_count", "accounted_tokens")}
+            if checkpoint else None
+        ),
     )
 
 

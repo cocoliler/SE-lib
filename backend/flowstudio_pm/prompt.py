@@ -129,5 +129,12 @@ def build_prompt(
         "task_proposal_schema": _SCHEMA,
         "limits": {"tasks": MAX_TASKS, "dependency_edges": MAX_EDGES, "blocking_questions": MAX_BLOCKING_QUESTIONS},
     }
-    prompt = Prompt(_SYSTEM + (_GRAPH_REPAIR if validate_graph else _REPAIR), canonical_json(material))
+    roles = getattr(config, "roles", None)
+    planner = getattr(roles, "planner", None)
+    if planner is not None:
+        material["role_profile"] = planner.model_dump(mode="json", exclude_none=True)
+    system = _SYSTEM + (_GRAPH_REPAIR if validate_graph else _REPAIR)
+    if planner is not None:
+        system += "可用 role_profile 的能力和偏好调整分析重点，所有结果仍受任务契约和规划约束限制。"
+    prompt = Prompt(system, canonical_json(material))
     return prompt if repair is None else prompt.with_repair(*repair)
