@@ -7,7 +7,14 @@ import math
 
 from pydantic import TypeAdapter, ValidationError
 
-from flowstudio_contracts import AssumptionImpact, RunFailureCode, TaskProposal
+from flowstudio_contracts import (
+    AssumptionImpact,
+    ModuleContract,
+    ModuleOutlinePayload,
+    RunFailureCode,
+    TaskProposal,
+    check_outline_shape,
+)
 from flowstudio_contracts.base import BodyText
 from flowstudio_contracts.constants import MAX_BLOCKING_QUESTIONS, MAX_BODY_BYTES
 
@@ -60,7 +67,11 @@ def _schema_fields(schema: dict) -> set[str]:
     return result
 
 
-_SCHEMA_FIELDS = _schema_fields(TaskProposal.model_json_schema()) | {"spec", "task"}
+_SCHEMA_FIELDS = (
+    _schema_fields(TaskProposal.model_json_schema())
+    | _schema_fields(ModuleOutlinePayload.model_json_schema())
+    | {"spec", "task"}
+)
 _MAX_REPORTED_ERRORS = 5
 _MAX_QUESTION_CHARS = TypeAdapter(BodyText).json_schema()["maxLength"]
 
@@ -75,8 +86,8 @@ def _pointer(location: tuple[str | int, ...]) -> str:
     return "".join(f"/{part}" for part in segments)
 
 
-def parse_proposal(response: ProviderResponse) -> TaskProposal:
-    """检查截断和空白，再对整段 JSON 及共享模型进行严格验证。"""
+def _load_object(response: ProviderResponse) -> dict:
+    """检查截断、大小与 JSON 编码，返回顶层对象；失败抛 ProposalError。"""
     if response.finish_reason == "length":
         raise ProposalError(RunFailureCode.MODEL_TRUNCATED, "模型回复在输出完成前被截断")
     content = response.content
@@ -102,19 +113,63 @@ def parse_proposal(response: ProviderResponse) -> TaskProposal:
         issue = "JSON 编码、数字或嵌套层级无效"
     if issue:
         raise ProposalError(RunFailureCode.MODEL_SCHEMA, issue)
+    return data
 
-    _check_estimate_literal(data)
-    try:
-        proposal = TaskProposal.model_validate_json(content, strict=True)
-    except ValidationError as error:
-        errors = error.errors(include_input=False, include_context=False, include_url=False)
-        details = [(_pointer(item["loc"]), item["type"]) for item in errors[:_MAX_REPORTED_ERRORS]]
-    else:
-        _check_finite_estimates(proposal)
-        return proposal
+
+def _validation_error(error: ValidationError) -> ProposalError:
+    errors = error.errors(include_input=False, include_context=False, include_url=False)
+    details = [(_pointer(item["loc"]), item["type"]) for item in errors[:_MAX_REPORTED_ERRORS]]
     path = details[0][0]
     locations = "、".join(f"{location or '/'} ({kind})" for location, kind in details)
-    raise ProposalError(RunFailureCode.MODEL_SCHEMA, f"提案结构不符合契约，检查 {locations}", path)
+    return ProposalError(RunFailureCode.MODEL_SCHEMA, f"提案结构不符合契约，检查 {locations}", path)
+
+
+def parse_proposal(response: ProviderResponse) -> TaskProposal:
+    """检查截断和空白，再对整段 JSON 及共享模型进行严格验证。"""
+    data = _load_object(response)
+    _check_estimate_literal(data)
+    try:
+        proposal = TaskProposal.model_validate_json(response.content, strict=True)
+    except ValidationError as error:
+        raise _validation_error(error) from error
+    _check_finite_estimates(proposal)
+    return proposal
+
+
+def parse_outline(response: ProviderResponse) -> tuple[TaskProposal, list[ModuleContract]]:
+    """解析模块草案：模块契约与粗任务必须一一对应。
+
+    模块问题同样以 ProposalError 抛出，由既有的修复循环回传给模型；
+    不在这里静默修补，避免契约与任务在无人察觉时漂移。
+    """
+    data = _load_object(response)
+    _check_estimate_literal(data)
+    try:
+        payload = ModuleOutlinePayload.model_validate(data, strict=True)
+    except ValidationError as error:
+        raise _validation_error(error) from error
+
+    proposal = TaskProposal.model_validate(
+        {
+            "schema_version": payload.schema_version,
+            "tasks": payload.tasks,
+            "blocking_questions": payload.blocking_questions,
+        },
+        strict=True,
+    )
+    _check_finite_estimates(proposal)
+    proposal = with_blocking_questions(proposal)
+    if proposal.is_blocked:
+        return proposal, payload.modules
+
+    if not payload.modules:
+        raise ProposalError(RunFailureCode.MODEL_SCHEMA, "模块草案至少需要一个模块", "/modules")
+    problems = check_outline_shape(payload.modules, proposal.tasks)
+    if problems:
+        raise ProposalError(
+            RunFailureCode.MODEL_SCHEMA, "模块草案不一致：" + "；".join(problems), "/modules"
+        )
+    return proposal, payload.modules
 
 
 def _check_estimate_literal(data: dict) -> None:

@@ -98,7 +98,14 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     assert.ok(!exceptionDetails, exceptionDetails?.exception?.description ?? '浏览器执行错误');
     return result.value;
   }
-  const text = (value) => until(() => evaluate((substring) => document.body?.innerText.includes(substring), value), value);
+  const text = async (value) => {
+    try {
+      return await until(() => evaluate((substring) => document.body?.innerText.includes(substring), value), value);
+    } catch (error) {
+      const body = await evaluate(() => document.body?.innerText.slice(0, 4000));
+      assert.fail(error.message + '\n--- 页面可见文本 ---\n' + body);
+    }
+  };
   const click = async (label) => {
     assert.ok(await evaluate((name) => {
       const button = [...document.querySelectorAll('button')].find((element) => !element.disabled
@@ -157,6 +164,22 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
       const select = document.querySelector('select[aria-label="规划模式"]');
       select.value = 'TEST';
       select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    // 默认范围是模块草案：先出模块卡片与粗任务，再合并到草稿。
+    assert.equal(await evaluate(() => document.querySelector('select[aria-label="规划范围"]')?.value), 'OUTLINE');
+    await click('发起规划');
+    await text('规划完成');
+    await text('领域数据模型');
+    await text('预约主流程');
+    await text('合并 4 个模块与粗任务到草稿');
+    await click('合并 4 个模块与粗任务到草稿');
+    await text('模块与粗任务已合并到草稿。');
+    await text('模块校验 · 通过');
+    // 切回一次生成全部任务，继续验证原有的候选 → 编排 → 保存链路。
+    await evaluate(() => {
+      const scope = document.querySelector('select[aria-label="规划范围"]');
+      scope.value = 'FULL';
+      scope.dispatchEvent(new Event('change', { bubbles: true }));
     });
     await evaluate(() => {
       const fetchFromBackend = window.fetch.bind(window);

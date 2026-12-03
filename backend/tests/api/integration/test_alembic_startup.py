@@ -44,6 +44,12 @@ def test_alembic_startup_creates_schema(tmp_path, stub_engine) -> None:
         revision_columns = {
             row[1] for row in connection.execute("PRAGMA table_info(plan_revisions)")
         }
+        task_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(tasks)")
+        }
+        run_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(planning_runs)")
+        }
     finally:
         connection.close()
 
@@ -51,3 +57,7 @@ def test_alembic_startup_creates_schema(tmp_path, stub_engine) -> None:
     assert "alembic_version" in names
     # 版本名称由后续迁移添加，升级到 head 后必须存在。
     assert "name" in revision_columns
+    # 模块草案迁移：模块是规划作用域，任务只保存可选归属。
+    assert "module_id" in task_columns
+    assert {"modules_json"} <= revision_columns
+    assert {"scope", "modules_json"} <= run_columns

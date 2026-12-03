@@ -13,13 +13,16 @@ from sqlalchemy.orm import sessionmaker
 
 from flowstudio_contracts import (
     AssumptionImpact,
+    ModuleContract,
     PlanningConfig,
     PlanningMode,
+    PlanningScope,
     PlanningStatus,
     RunError,
     RunFailureCode,
     SpecRevision,
     ValidationReport,
+    check_module_links,
 )
 from flowstudio_contracts.codes import RETRYABLE_RUN_FAILURES
 from flowstudio_contracts.constants import MAX_PLANNING_ATTEMPTS
@@ -53,6 +56,7 @@ class PlanningCoordinator:
             session.commit()
             spec_revision_id = row.spec_revision_id
             mode = PlanningMode(row.mode)
+            scope = PlanningScope(row.scope)
             config = PlanningConfig.model_validate_json(row.config_json)
             fixture_id = row.fixture_id
 
@@ -64,12 +68,13 @@ class PlanningCoordinator:
             failed = PlanningOutcome(
                 error=_run_error(RunFailureCode.INTERNAL_ERROR, "读取规格版本失败")
             )
-            self._finish(run_id, failed, PlanningStatus.FAILED, failed.error, None)
+            self._finish(run_id, failed, PlanningStatus.FAILED, failed.error, None, None)
             return
 
         try:
             outcome = self.engine.plan(
                 mode=mode,
+                scope=scope,
                 spec_revision=spec_revision,
                 config=config,
                 fixture_id=fixture_id,
@@ -81,12 +86,19 @@ class PlanningCoordinator:
                 error=_run_error(RunFailureCode.INTERNAL_ERROR, f"规划引擎异常：{exc}")
             )
 
-        status, error, report = self._decide(outcome, spec_revision, config)
-        self._finish(run_id, outcome, status, error, report)
+        status, error, report = self._decide(outcome, spec_revision, config, scope)
+        self._finish(
+            run_id, outcome, status, error, report,
+            outcome.modules if scope is PlanningScope.OUTLINE else None,
+        )
 
     # ----------------------------------------------------------------- helpers
     def _decide(
-        self, outcome: PlanningOutcome, spec_revision: SpecRevision, config: PlanningConfig
+        self,
+        outcome: PlanningOutcome,
+        spec_revision: SpecRevision,
+        config: PlanningConfig,
+        scope: PlanningScope,
     ) -> tuple[PlanningStatus, RunError | None, ValidationReport | None]:
         if len(outcome.attempts) > MAX_PLANNING_ATTEMPTS:
             return (
@@ -120,6 +132,21 @@ class PlanningCoordinator:
         if critical:
             return PlanningStatus.NEEDS_INPUT, None, None
 
+        if scope is PlanningScope.OUTLINE:
+            if not outcome.modules:
+                return (
+                    PlanningStatus.FAILED,
+                    _run_error(RunFailureCode.MODEL_SCHEMA, "模型返回空模块草案"),
+                    None,
+                )
+            problems = check_module_links(outcome.modules, proposal.tasks, require_all_tasks=True)
+            if problems:
+                return (
+                    PlanningStatus.FAILED,
+                    _run_error(RunFailureCode.MODEL_SCHEMA, "模块草案与任务不一致：" + "；".join(problems)),
+                    None,
+                )
+
         build = build_plan(proposal.tasks, spec_revision.content, config.policy)
         if not build.validation_report.valid:
             first = build.validation_report.errors[0] if build.validation_report.errors else None
@@ -140,6 +167,7 @@ class PlanningCoordinator:
         status: PlanningStatus | None,
         error: RunError | None,
         report: ValidationReport | None,
+        modules: list[ModuleContract] | None,
     ) -> None:
         status = status or PlanningStatus.FAILED
         with self.sessionmaker() as session:
@@ -158,6 +186,7 @@ class PlanningCoordinator:
                 run_id,
                 status=status,
                 proposal=outcome.proposal,
+                modules=modules,
                 report=report,
                 error=error,
                 usage=outcome.usage,

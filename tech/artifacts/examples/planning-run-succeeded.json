@@ -2,6 +2,7 @@
   "id": "44444444-4444-4444-8444-444444444444",
   "spec_revision_id": "33333333-3333-4333-8333-333333333333",
   "mode": "TEST",
+  "scope": "FULL",
   "status": "SUCCEEDED",
   "config_snapshot": {
     "model": "configured-default",
@@ -22,6 +23,7 @@
     "tasks": [
       {
         "task_id": "T-01",
+        "module_id": null,
         "name": "确认规格与验收口径",
         "description": "逐条确认需求、验收条件与约束，标出仍然模糊的地方。",
         "category": "discovery",
@@ -56,6 +58,7 @@
       },
       {
         "task_id": "T-02",
+        "module_id": null,
         "name": "数据模型与接口契约",
         "description": "定义记录实体、字段约束与检索/导出接口结构。",
         "category": "design",
@@ -97,6 +100,7 @@
       },
       {
         "task_id": "T-03",
+        "module_id": null,
         "name": "实现保存与检索接口",
         "description": "实现创建、保存与分页检索接口，并复用统一契约校验。",
         "category": "build",
@@ -139,6 +143,7 @@
       },
       {
         "task_id": "T-04",
+        "module_id": null,
         "name": "实现列表与详情界面",
         "description": "实现检索、分页与详情展示，错误按字段路径定位。",
         "category": "build",
@@ -175,6 +180,7 @@
       },
       {
         "task_id": "T-05",
+        "module_id": null,
         "name": "导出与端到端验收",
         "description": "实现 JSON 导出并用样例数据跑通端到端验收。",
         "category": "verify",
@@ -217,6 +223,7 @@
     ],
     "blocking_questions": []
   },
+  "modules": null,
   "validation_report": {
     "valid": true,
     "errors": [],

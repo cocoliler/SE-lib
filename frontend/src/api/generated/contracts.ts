@@ -28,6 +28,7 @@ export type Coverage = {
 export type CreatePlanningRunRequest = {
   spec_revision_id: string;
   mode: PlanningMode;
+  scope?: PlanningScope;
   config: PlanningConfig;
   fixture_id?: string | null;
 };
@@ -79,6 +80,7 @@ export type ExportBundle = {
   spec_snapshot: DesignSpecContent;
   policy_snapshot: PlanningPolicy | null;
   plan_revision: PlanRevision;
+  modules?: ModuleContract[] | null;
   layout: Layout | null;
 };
 
@@ -112,6 +114,21 @@ export type LayoutWriteRequest = {
   notes: CanvasNote[];
   viewport: Viewport;
 };
+
+export type ModuleComplexity = "S" | "M" | "L";
+
+export type ModuleContract = {
+  module_id: string;
+  name: string;
+  goal: string;
+  requirement_ids: string[];
+  depends_on: string[];
+  outputs: Deliverable[];
+  complexity: ModuleComplexity;
+  status?: ModuleStatus;
+};
+
+export type ModuleStatus = "draft" | "refined";
 
 export type OrchestrationRequest = {
   spec_revision_id: string;
@@ -194,6 +211,7 @@ export type PlanningRun = {
   id: string;
   spec_revision_id: string;
   mode: PlanningMode;
+  scope?: PlanningScope;
   status: PlanningStatus;
   config_snapshot: PlanningConfig;
   attempt_count: number;
@@ -201,6 +219,7 @@ export type PlanningRun = {
   usage?: TokenUsage | null;
   error?: RunError | null;
   proposal?: TaskProposal | null;
+  modules?: ModuleContract[] | null;
   validation_report?: ValidationReport | null;
   created_at: string;
   started_at?: string | null;
@@ -216,6 +235,8 @@ export type PlanningRunCreated = {
 export type PlanningRunTasksResponse = {
   tasks: Task[];
 };
+
+export type PlanningScope = "FULL" | "OUTLINE";
 
 export type PlanningStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "NEEDS_INPUT" | "FAILED";
 
@@ -264,6 +285,7 @@ export type SavePlanRequest = {
   policy?: PlanningPolicy | null;
   tasks: Task[];
   confirmed_assumption_ids: string[];
+  modules?: ModuleContract[] | null;
   layout?: Layout | null;
 };
 
@@ -279,6 +301,7 @@ export type SavePlanRevisionRequest = {
   policy?: PlanningPolicy | null;
   tasks: Task[];
   confirmed_assumption_ids: string[];
+  modules?: ModuleContract[] | null;
   layout?: Layout | null;
   expected_revision: number;
   parent_revision_id?: string | null;
@@ -319,6 +342,7 @@ export type StageEdge = {
 
 export type Task = {
   task_id: string;
+  module_id?: string | null;
   name: string;
   description: string;
   category: string;

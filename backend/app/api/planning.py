@@ -58,6 +58,7 @@ def create_planning_run(
         payload.mode,
         config,
         payload.fixture_id,
+        scope=payload.scope,
     )
     body = PlanningRunCreated(
         id=run.id,

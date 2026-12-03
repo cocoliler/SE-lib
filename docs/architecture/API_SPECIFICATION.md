@@ -16,20 +16,20 @@ scope 为 HTTP 方法+资源路径。GET 不产生新版本。无用户鉴权系
 | GET /projects/{id}/spec-revisions | 分页 | 200 {items:SpecRevision[],next_cursor} |
 | GET /spec-revisions/{id} | 无 | 200 SpecRevision |
 | POST /spec-validations | {content:DesignSpecContent} | 200 ValidationReport；不能解析请求则422 |
-| POST /planning-runs | {spec_revision_id,mode,config:{granularity,model,planning_constraints,policy?},fixture_id?} | 202 {id,status:"QUEUED",poll_url}；TEST必须fixture，REAL禁止fixture |
+| POST /planning-runs | {spec_revision_id,mode,config:{granularity,model,planning_constraints,policy?},fixture_id?,scope?} | 202 {id,status:"QUEUED",poll_url}；TEST必须fixture，REAL禁止fixture；scope 缺省 FULL（兼容旧的一次性整图生成），OUTLINE 生成 5–12 个模块、每模块一个粗任务（前端界面默认 OUTLINE） |
 | GET /planning-runs/{id} | 无 | 200 PlanningRun，proposal/report 可空，终态附结果或error |
 | GET /planning-runs/{id}/tasks | 无 | 200 {tasks:Task[]}；未SUCCEEDED返回409 RESULT_NOT_READY |
 | POST /orchestrations | {spec_revision_id,policy?,tasks:Task[]} | 200 {input_hash,edges,execution_stages,parallel_batches,ordered_task_ids,validation_report}；无效仍200 report.valid=false，派生结果空 |
 | POST /workflow-validations | 同上 | 200 ValidationReport（复用同一build，不复制规则） |
-| POST /projects/{id}/plans | {spec_revision_id,planning_run_id?,policy?,tasks,confirmed_assumption_ids:[],layout?} | 201 {plan_id,revision:PlanRevision}；来源服务端推导，重算后不合法422 |
+| POST /projects/{id}/plans | {spec_revision_id,planning_run_id?,policy?,tasks,modules?,confirmed_assumption_ids:[],layout?} | 201 {plan_id,revision:PlanRevision}；来源服务端推导，重算后不合法422 |
 | POST /plans/{id}/revisions | 上述字段+{expected_revision,parent_revision_id} | 201 PlanRevision；409冲突/422不合法 |
 | GET /plans/{id}/revisions | 分页 | 200 {items:PlanRevision摘要[],next_cursor} |
 | GET /plan-revisions/{id} | 无 | 200 PlanRevision，包含Task与派生结果 |
 | GET /plan-revisions/{id}/layout | 无 | 200 Layout，缺省layout revision=0 |
 | PUT /plan-revisions/{id}/layout | {expected_revision,positions,notes:CanvasNote[],viewport} | 200 Layout，独立CAS；坐标有限数；positions 的 key 必须是该版本内已存在的 task_id，notes 是画布批注（id/text/x/y/color?），不绑定任务 |
-| GET /plan-revisions/{id}/export | ?format=json | 200 ExportBundle，Content-Disposition attachment；含Schema版本、来源与规格/规划约束快照 |
+| GET /plan-revisions/{id}/export | ?format=json | 200 ExportBundle，Content-Disposition attachment；含Schema版本、来源与规格/规划约束/模块契约快照 |
 
-导出 ExportBundle={schema_version:"1.0",spec_snapshot,policy_snapshot,plan_revision,layout}。
+导出 ExportBundle={schema_version:"1.0",spec_snapshot,policy_snapshot,plan_revision,modules?,layout}。`modules` 是保存时归档的模块契约快照，不进入 PlanRevision；任务只保留可选 `module_id` 归属。
 P0 导入规格 JSON 和导出计划 JSON；完整计划包的再次导入为 P1，走校验并重建全局 ID，不能直接信任包内派生字段。
 
 ## 请求示例与回放
@@ -41,13 +41,13 @@ model="configured-default" 是本系统解析的配置别名，服务端解析�
 ```json
 {"id":"22222222-2222-4222-8222-222222222222","status":"QUEUED","poll_url":"/api/v1/planning-runs/22222222-2222-4222-8222-222222222222"}
 ```
-终态 SUCCEEDED：响应含 proposal（TaskProposal）、validation_report、mode、spec_revision_id、config_snapshot、attempt_count、usage。NEEDS_INPUT 的 proposal 含 blocking_questions；FAILED 的 error 包含 code/message，可返回部分响应仅供诊断，不能保存为正式计划。
+终态 SUCCEEDED：响应含 proposal（OUTLINE 为 ModuleOutlinePayload，FULL 为 TaskProposal）、validation_report、mode、spec_revision_id、config_snapshot、attempt_count、usage。NEEDS_INPUT 的 proposal 含 blocking_questions；FAILED 的 error 包含 code/message，可返回部分响应仅供诊断，不能保存为正式计划。
 图校验示例：
 ```json
 {"valid":false,"errors":[{"code":"MISSING_DEPENDENCY","severity":"error","path":"/tasks/1/dependencies/0","message":"任务 B 引用了不存在的 X","task_ids":["B"],"edges":[{"source":"X","target":"B"}],"suggestion":"修正引用或补充任务 X"}],"warnings":[],"coverage":{"covered_ids":[],"uncovered_ids":["FR-01"]},"rules_version":"1.0","input_hash":"0000000000000000000000000000000000000000000000000000000000000000"}
 ```
 input_hash示例为64个0，真实响应使用规范化输入的SHA-256。
-保存请求只提交任务与来源，不提交 validity/batches/source。服务端比对 PlanningRun.proposal：相同且 mode=REAL→AI，相同TEST→TEST，发生人工变化→MANUAL，同时保留 origin_mode 和 planning_run_id，不能洗掉 TEST 来源。
+保存请求只提交任务、来源与可选的模块契约快照，不提交 validity/batches/source。服务端比对 PlanningRun.proposal：相同且 mode=REAL→AI，相同TEST→TEST，发生人工变化→MANUAL，同时保留 origin_mode 和 planning_run_id，不能洗掉 TEST 来源。
 网络失败先以同幂等键重发；409 展示最新版本及本地差异；422 保留草稿并定位。
 SpecRevision、Task 和派生字段以 [领域模型](WORKFLOW_DATA_MODEL.md) 为唯一结构定义，Pydantic 实现位于 `tech/flowstudio_contracts`，OpenAPI/TS 由 T01 生成。后端不维护第二套 DTO，也不提交自己的 openapi.json。
 

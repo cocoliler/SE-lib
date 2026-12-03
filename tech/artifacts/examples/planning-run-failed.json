@@ -2,6 +2,7 @@
   "id": "44444444-4444-4444-8444-444444444444",
   "spec_revision_id": "33333333-3333-4333-8333-333333333333",
   "mode": "REAL",
+  "scope": "FULL",
   "status": "FAILED",
   "config_snapshot": {
     "model": "configured-default",
@@ -23,6 +24,7 @@
     "retryable": false
   },
   "proposal": null,
+  "modules": null,
   "validation_report": null,
   "created_at": "2026-11-15T09:00:00Z",
   "started_at": "2026-11-15T09:00:00Z",

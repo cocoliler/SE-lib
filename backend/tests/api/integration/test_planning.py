@@ -208,3 +208,60 @@ def test_create_planning_run_is_idempotent(client) -> None:
 def test_unknown_planning_run_returns_404(client) -> None:
     response = client.get("/api/v1/planning-runs/00000000-0000-4000-8000-000000000000")
     assert response.status_code == 404
+
+
+def test_full_run_has_no_modules(client) -> None:
+    _, spec = _setup(client)
+    created = make_planning_run(client, spec["id"])
+    run = client.get(f"/api/v1/planning-runs/{created['id']}").json()
+    assert run["scope"] == "FULL"
+    assert run["modules"] is None
+    assert all(task["module_id"] is None for task in run["proposal"]["tasks"])
+
+
+def test_outline_run_exposes_modules_and_coarse_tasks(client) -> None:
+    _, spec = _setup(client)
+    created = make_planning_run(client, spec["id"], fixture="modules-basic", scope="OUTLINE")
+    run = client.get(f"/api/v1/planning-runs/{created['id']}").json()
+    assert run["status"] == "SUCCEEDED", run
+    assert run["scope"] == "OUTLINE"
+    assert run["validation_report"]["valid"] is True
+    assert [module["module_id"] for module in run["modules"]] == [
+        "M-DATA", "M-BOOK", "M-NOTIFY", "M-QA",
+    ]
+    modules = {module["module_id"]: module for module in run["modules"]}
+    for coarse in run["proposal"]["tasks"]:
+        assert coarse["module_id"] in modules
+        delivered = {item["id"] for item in coarse["deliverables"]}
+        assert delivered == {item["id"] for item in modules[coarse["module_id"]]["outputs"]}
+
+
+def test_outline_run_fails_when_modules_do_not_match_tasks(settings) -> None:
+    import copy
+
+    from fastapi.testclient import TestClient
+
+    from api_support import StubEngine, default_outlines, default_proposals
+    from app.main import create_app
+
+    outlines = copy.deepcopy(default_outlines())
+    outlines["modules-basic"]["tasks"][0]["module_id"] = "M-MISSING"
+    with TestClient(create_app(settings, StubEngine(default_proposals(), outlines))) as reader:
+        project = create_project(reader)
+        spec = create_spec(reader, project["id"])
+        created = make_planning_run(reader, spec["id"], fixture="modules-basic", scope="OUTLINE")
+        run = reader.get(f"/api/v1/planning-runs/{created['id']}").json()
+        assert run["status"] == "FAILED"
+        assert run["error"]["code"] == "MODEL_SCHEMA"
+        assert "不一致" in run["error"]["message"]
+
+
+def test_outline_scope_defaults_to_full_when_omitted(client) -> None:
+    _, spec = _setup(client)
+    response = client.post(
+        "/api/v1/planning-runs",
+        json={"spec_revision_id": spec["id"], "mode": "TEST", "config": CONFIG, "fixture_id": "diamond"},
+    )
+    assert response.status_code == 202, response.text
+    run = client.get(response.json()["poll_url"]).json()
+    assert run["scope"] == "FULL"

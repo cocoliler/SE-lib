@@ -77,6 +77,9 @@ class PlanningRunRow(Base):
     )
     status: Mapped[str] = mapped_column(String(20), nullable=False)
     mode: Mapped[str] = mapped_column(String(10), nullable=False)
+    # FULL 一次生成全部任务；OUTLINE 只生成模块草案。
+    scope: Mapped[str] = mapped_column(String(10), nullable=False, default="FULL")
+    modules_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     config_json: Mapped[str] = mapped_column(Text, nullable=False)
     fixture_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     proposal_json: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -136,6 +139,8 @@ class PlanRevisionRow(Base):
         String(36), ForeignKey("plan_revisions.id", ondelete="SET NULL"), nullable=True
     )
     policy_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 模块契约快照：保存时归档，只经导出包读取，不进入 PlanRevision 响应。
+    modules_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     source: Mapped[str] = mapped_column(String(10), nullable=False)
     origin_mode: Mapped[str] = mapped_column(String(10), nullable=False)
     confirmed_assumption_ids_json: Mapped[str] = mapped_column(Text, nullable=False)
@@ -151,6 +156,8 @@ class TaskRow(Base):
         String(36), ForeignKey("plan_revisions.id", ondelete="CASCADE"), primary_key=True
     )
     task_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # 模块归属只是规划作用域标签，不是外键，也不参与执行或调度。
+    module_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(String(64), nullable=False)
