@@ -80,8 +80,6 @@ class EstimatedEffort(StrictModel):
 
 class Task(StrictModel):
     task_id: Identifier
-    # 模块归属是可选的：旧计划没有模块；人工新增的任务也可暂不归属。
-    module_id: Identifier | None = None
     name: ShortText
     description: LongText
     category: Identifier

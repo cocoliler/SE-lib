@@ -132,7 +132,6 @@ def export_revision(
     if format != "json":
         raise validation_failed("目前只支持 format=json")
     revision = plan_service.get_revision_or_404(session, revision_id)
-    row = repos.get_plan_revision_row(session, revision_id)
     spec_revision, _ = repos.get_spec_revision(session, str(revision.spec_revision_id))
     layout = repos.get_layout(session, revision_id)
     bundle = ExportBundle(
@@ -140,7 +139,6 @@ def export_revision(
         spec_snapshot=spec_revision.content,
         policy_snapshot=revision.policy_snapshot,
         plan_revision=revision,
-        modules=repos.plan_revision_modules(row),
         layout=layout,
     )
     filename = f"plan-{revision.plan_id}-r{revision.revision}.json"

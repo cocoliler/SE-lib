@@ -185,21 +185,6 @@
           "title": "Inputs",
           "type": "array"
         },
-        "module_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Module Id"
-        },
         "name": {
           "maxLength": 120,
           "minLength": 1,

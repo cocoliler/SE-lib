@@ -8,9 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from flowstudio_contracts import (
-    ModuleOutlinePayload,
     PlanningMode,
-    PlanningScope,
     RunError,
     RunFailureCode,
     TaskProposal,
@@ -38,37 +36,16 @@ def make_settings(tmp_path: Path, **overrides) -> Settings:
 
 
 class StubEngine:
-    """按 fixture_id 返回预置 TaskProposal 或模块草案；REAL 一律未配置。"""
+    """按 fixture_id 返回预置 TaskProposal；REAL 一律未配置。"""
 
-    def __init__(self, proposals: dict[str, dict] | None = None, outlines: dict[str, dict] | None = None) -> None:
+    def __init__(self, proposals: dict[str, dict] | None = None) -> None:
         self.proposals = proposals or {}
-        self.outlines = outlines or {}
 
     def fixtures(self) -> tuple[str, ...]:
-        return tuple(sorted({*self.proposals, *self.outlines}))
+        return tuple(sorted(self.proposals))
 
-    def plan(self, *, mode, scope, spec_revision, config, fixture_id, run_id):  # noqa: ANN001
+    def plan(self, *, mode, spec_revision, config, fixture_id, run_id):  # noqa: ANN001
         if mode is PlanningMode.TEST:
-            if scope is PlanningScope.OUTLINE:
-                payload = ModuleOutlinePayload.model_validate(self.outlines[fixture_id or ""])
-                proposal = TaskProposal.model_validate({
-                    "schema_version": payload.schema_version,
-                    "tasks": payload.tasks,
-                    "blocking_questions": payload.blocking_questions,
-                })
-                return PlanningOutcome(
-                    proposal=proposal,
-                    modules=payload.modules,
-                    usage=None,
-                    attempts=[
-                        AttemptRecord(
-                            attempt_no=1,
-                            request_hash=sha256_hex({"run": run_id, "scope": scope.value}),
-                            response=payload.model_dump(mode="json", by_alias=True),
-                            usage={"total_tokens": 0},
-                        )
-                    ],
-                )
             proposal = TaskProposal.model_validate(self.proposals[fixture_id or ""])
             return PlanningOutcome(
                 proposal=proposal,
@@ -148,10 +125,9 @@ def task(
     role: str = "architect",
     deliverable: tuple[str, ...] = ("doc",),
     assumptions: tuple[dict, ...] = (),
-    module_id: str | None = None,
     name: str | None = None,
 ) -> dict:
-    task = {
+    return {
         "task_id": task_id,
         "name": name or f"任务 {task_id}",
         "description": f"完成 {task_id} 的交付",
@@ -168,9 +144,6 @@ def task(
         "assumptions": list(assumptions),
         "estimated_effort": None,
     }
-    if module_id is not None:
-        task["module_id"] = module_id
-    return task
 
 
 def input_spec(rid: str = "R1") -> dict:
@@ -226,44 +199,6 @@ def default_proposals() -> dict[str, dict]:
     }
 
 
-def outline_module(module_id: str, coarse_task: dict, *, deps: tuple[str, ...] = (),
-                   reqs: tuple[str, ...] = ("R1",), complexity: str = "M") -> dict:
-    """模块产出直接复用粗任务交付物，保证 id 与说明一致。"""
-    return {
-        "module_id": module_id,
-        "name": "模块 " + module_id,
-        "goal": "该模块负责的范围与边界",
-        "requirement_ids": list(reqs),
-        "depends_on": list(deps),
-        "outputs": [dict(item) for item in coarse_task["deliverables"]],
-        "complexity": complexity,
-        "status": "draft",
-    }
-
-
-def diamond_outline() -> dict:
-    data = task("T-DATA", reqs=("R1", "R2"), deliverable=("data_model",), module_id="M-DATA")
-    book = task("T-BOOK", deps=("T-DATA",), deliverable=("booking_flow",), module_id="M-BOOK")
-    notify = task("T-NOTIFY", deps=("T-BOOK",), reqs=("R2",), deliverable=("notify_flow",), module_id="M-NOTIFY")
-    qa = task("T-QA", deps=("T-BOOK", "T-NOTIFY"), reqs=("R2",), stage="verify", category="verify",
-              role="qa", deliverable=("qa_report",), module_id="M-QA")
-    return {
-        "schema_version": "1.0",
-        "modules": [
-            outline_module("M-DATA", data, reqs=("R1", "R2"), complexity="L"),
-            outline_module("M-BOOK", book, deps=("M-DATA",)),
-            outline_module("M-NOTIFY", notify, deps=("M-BOOK",), reqs=("R2",), complexity="S"),
-            outline_module("M-QA", qa, deps=("M-BOOK", "M-NOTIFY"), reqs=("R2",), complexity="S"),
-        ],
-        "tasks": [data, book, notify, qa],
-        "blocking_questions": [],
-    }
-
-
-def default_outlines() -> dict[str, dict]:
-    return {"modules-basic": diamond_outline()}
-
-
 # --------------------------------------------------------------------------- HTTP 辅助
 
 
@@ -285,13 +220,12 @@ def create_spec(client, project_id: str, content: dict | None = None, expected: 
     return response.json()
 
 
-def make_planning_run(client, spec_revision_id: str, fixture: str = "diamond", scope: str = "FULL") -> dict:
+def make_planning_run(client, spec_revision_id: str, fixture: str = "diamond") -> dict:
     response = client.post(
         "/api/v1/planning-runs",
         json={
             "spec_revision_id": spec_revision_id,
             "mode": "TEST",
-            "scope": scope,
             "config": {"model": "configured-default", "granularity": "standard",
                        "planning_constraints": []},
             "fixture_id": fixture,
@@ -303,8 +237,7 @@ def make_planning_run(client, spec_revision_id: str, fixture: str = "diamond", s
 
 def create_plan(client, project_id: str, spec_revision_id: str, tasks: list[dict],
                 planning_run_id: str | None = None, confirmed: list[str] | None = None,
-                policy: dict | None = None, modules: list[dict] | None = None,
-                key: str | None = None, name: str | None = None):
+                policy: dict | None = None, key: str | None = None, name: str | None = None):
     body = {
         "spec_revision_id": spec_revision_id,
         "tasks": tasks,
@@ -316,8 +249,6 @@ def create_plan(client, project_id: str, spec_revision_id: str, tasks: list[dict
         body["planning_run_id"] = planning_run_id
     if policy is not None:
         body["policy"] = policy
-    if modules is not None:
-        body["modules"] = modules
     headers = {"Idempotency-Key": key} if key else {}
     return client.post(
         f"/api/v1/projects/{project_id}/plans", json=body, headers=headers

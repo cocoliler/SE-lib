@@ -8,8 +8,7 @@ from typing import Annotated, Literal
 from pydantic import Field, model_validator
 
 from .base import BodyText, Identifier, Sha256Hex, StrictModel, UtcTimestamp, Uuid, enum_value, text
-from .constants import MAX_EDGES, MAX_ISSUE_REFS, MAX_MODULES, MAX_PLAN_REVISION_NAME, MAX_TASKS
-from .modules import ModuleContract
+from .constants import MAX_EDGES, MAX_ISSUE_REFS, MAX_PLAN_REVISION_NAME, MAX_TASKS
 from .planning import PlanningPolicy
 from .spec import DesignSpecContent
 from .tasks import Task
@@ -154,16 +153,12 @@ class Layout(StrictModel):
 
 
 class ExportBundle(StrictModel):
-    """导出包：附带规格、规划约束与模块契约快照，便于离线解释计划来源。
-
-    模块契约不写入不可变版本本身；保存时归档在版本行内，只通过导出包读取。
-    """
+    """导出包：附带规格与规划约束快照，便于离线解释计划来源。"""
 
     schema_version: Literal["1.0"]
     spec_snapshot: DesignSpecContent
     policy_snapshot: PlanningPolicy | None
     plan_revision: PlanRevision
-    modules: Annotated[list[ModuleContract], Field(max_length=MAX_MODULES)] | None = None
     layout: Layout | None
 
 

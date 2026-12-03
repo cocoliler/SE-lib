@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiFailure, backendApi } from './api/client';
 import type {
-  Granularity, Layout as RemoteLayout, ModuleContract, PlanDerivation, PlanRevision, PlanRevisionSummary,
-  PlanningMode, PlanningPolicy, PlanningRun, PlanningScope, Project as RemoteProject, SavePlanRequest,
-  SpecRevision, TaskProposal,
+  Granularity, Layout as RemoteLayout, PlanDerivation, PlanRevision, PlanRevisionSummary, PlanningMode,
+  PlanningPolicy, PlanningRun, Project as RemoteProject, SavePlanRequest, SpecRevision, TaskProposal,
 } from './api/generated/contracts';
 import { decodeLayout, encodeLayout, type Layout } from './layout';
-import { assessModules, normalizeContractText, normalizeModules, validateSpec } from './plan';
+import { normalizeContractText, validateSpec } from './plan';
 import { emptyLayout, type Project, type Workspace } from './storage';
 
 type Binding = {
@@ -18,22 +17,18 @@ type Binding = {
 const statusLabels = {
   QUEUED: '排队中', RUNNING: '规划中', SUCCEEDED: '规划完成', NEEDS_INPUT: '需要补充信息', FAILED: '规划失败',
 };
-const fixtureDefaults: Record<PlanningScope, string> = { FULL: 'diamond', OUTLINE: 'modules-basic' };
-const complexityLabels = { S: '小', M: '中', L: '大' } as const;
 
 function readBinding(key: string): Binding | null {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null'); }
   catch { return null; }
 }
 
-export function BackendPanel({ project, update, publish, viewingVersion, onViewVersion, focusModule, onFocusModule }: {
+export function BackendPanel({ project, update, publish, viewingVersion, onViewVersion }: {
   project: Project;
   update(apply: (workspace: Workspace) => Workspace): void;
   publish(value: { workspace: Workspace; result: PlanDerivation } | null): void;
   viewingVersion: boolean;
   onViewVersion(view: { revision: PlanRevision; layout: Layout | null } | null): void;
-  focusModule: string | null;
-  onFocusModule(module: string | null): void;
 }) {
   const workspace = project.workspace;
   const latest = useRef(workspace);
@@ -62,12 +57,9 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
   });
   const [run, setRun] = useState<PlanningRun | null>(null);
   const [now, setNow] = useState(Date.now);
-  const [candidate, setCandidate] = useState<{
-    specId: string; proposal: TaskProposal; modules?: ModuleContract[];
-  } | null>(null);
+  const [candidate, setCandidate] = useState<{ specId: string; proposal: TaskProposal } | null>(null);
   const [mode, setMode] = useState<PlanningMode>('REAL');
-  const [scope, setScope] = useState<PlanningScope>('OUTLINE');
-  const [fixture, setFixture] = useState(fixtureDefaults.OUTLINE);
+  const [fixture, setFixture] = useState('diamond');
   const [granularity, setGranularity] = useState<Granularity>('standard');
   const [constraints, setConstraints] = useState('');
   const [policyText, setPolicyText] = useState('');
@@ -155,16 +147,12 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
   const criticalAssumptions = workspace.plan.tasks.flatMap((task) => task.assumptions.filter((item) => item.impact === 'critical'));
   const confirmedIds = confirmed?.tasks === workspace.plan.tasks ? confirmed.ids : [];
   const pendingIds = lowAssumptions.filter((item) => !confirmedIds.includes(item.id));
-  const modules = normalizeModules(workspace.modules);
-  const moduleCheck = assessModules(modules, normalizeContractText(workspace.plan).tasks);
-  const planReady = ready && specMatches && workspace.plan.tasks.length > 0
-    && !workspace.plan.blocking_questions.length && !moduleCheck.issues.length;
-  /** 保存的唯一门槛：先回到当前草稿，再处理假设与模块；null 表示可以保存。 */
+  const planReady = ready && specMatches && workspace.plan.tasks.length > 0 && !workspace.plan.blocking_questions.length;
+  /** 保存的唯一门槛：先回到当前草稿，再处理假设；null 表示可以保存。 */
   const saveBlocker = viewingVersion ? '正在查看服务端版本，需先回到当前草稿'
     : criticalAssumptions.length ? '存在关键假设，需补充规格'
       : pendingIds.length ? '待确认假设 ' + (lowAssumptions.length - pendingIds.length) + ' / ' + lowAssumptions.length
-        : moduleCheck.issues.length ? '模块与任务不一致，需先处理'
-          : !planReady ? '需先补全任务' : null;
+        : !planReady ? '需先补全任务' : null;
   const canSave = saveBlocker === null;
   const running = !!pending || run?.status === 'QUEUED' || run?.status === 'RUNNING';
   const activeStep = !binding ? 0
@@ -175,9 +163,7 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
   const stepState = (step: number) => step < activeStep ? 'done' : step === activeStep ? 'current' : 'idle';
   const granularityLabel = granularity === 'coarse' ? '粗略' : granularity === 'fine' ? '细致' : '标准';
   const constraintCount = constraints.split('\n').map((line) => line.trim()).filter(Boolean).length;
-  const scopeLabel = scope === 'OUTLINE' ? '模块草案' : '完整任务';
-  const optionsSummary = scopeLabel + (scope === 'FULL' ? ' · ' + granularityLabel : '')
-    + ' · ' + (constraintCount ? constraintCount + ' 条约束' : '无额外约束')
+  const optionsSummary = granularityLabel + ' · ' + (constraintCount ? constraintCount + ' 条约束' : '无额外约束')
     + (policyText.trim() ? ' · 自定义策略' : '');
 
   function policy(): PlanningPolicy | null {
@@ -203,7 +189,7 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
     setRun(null);
     setOrchestratedPlan(null);
     const created = await api.startRun({
-      spec_revision_id: spec.id, mode, scope, ...(mode === 'TEST' ? { fixture_id: fixture.trim() } : {}),
+      spec_revision_id: spec.id, mode, ...(mode === 'TEST' ? { fixture_id: fixture.trim() } : {}),
       config: { model: 'configured-default', granularity,
         planning_constraints: constraints.split('\n').map((line) => line.trim()).filter(Boolean), policy: policy() },
     });
@@ -229,25 +215,20 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
     setRun(next);
     if (next.status === 'SUCCEEDED') {
       const { tasks } = await api.tasks(next.id);
-      setCandidate({
-        specId: next.spec_revision_id,
-        proposal: { schema_version: '1.0', tasks, blocking_questions: [] },
-        modules: next.modules ?? undefined,
-      });
+      setCandidate({ specId: next.spec_revision_id, proposal: { schema_version: '1.0', tasks, blocking_questions: [] } });
     }
     track(null);
   }
 
   function useCandidate() {
     if (!candidate || !run || !binding || !specMatches || candidate.specId !== spec?.id) return;
-    update((previous) => ({ ...previous, plan: candidate.proposal, modules: normalizeModules(candidate.modules),
-      edited: false, orchestrated: false, source: null, planningRunId: run.id, layout: emptyLayout() }));
+    update((previous) => ({ ...previous, plan: candidate.proposal, edited: false, orchestrated: false,
+      source: null, planningRunId: run.id, layout: emptyLayout() }));
     remember({ ...binding, origin: { id: run.id, specId: candidate.specId, policy: run.config_snapshot.policy ?? null } });
     setCandidate(null);
     setOrchestratedPlan(null);
-    onFocusModule(null);
     publish(null);
-    setMessage(candidate.modules ? '模块与粗任务已合并到草稿。' : '候选任务已载入。');
+    setMessage('候选任务已载入。');
   }
 
   function planInput() {
@@ -293,7 +274,6 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
     const { expected_revision, ...layout } = layoutInput(0);
     const data: SavePlanRequest = { ...planInput(), name, planning_run_id: origin?.id,
       confirmed_assumption_ids: confirmedIds.map((id) => id.trim()),
-      modules: normalizeModules(workspace.modules),
       // The backend binds this initial layout to the newly created revision.
       layout: { ...layout, plan_revision_id: head?.id ?? binding.projectId, revision: expected_revision } };
     const revision = head
@@ -414,19 +394,9 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
                   <span className="options-label">规划设置</span>
                   <span className="options-values">{optionsSummary}</span>
                 </summary>
-                <label>规划范围 <select aria-label="规划范围" value={scope} onChange={(event) => {
-                  const next = event.target.value as PlanningScope;
-                  setScope(next);
-                  setFixture((current) => current === fixtureDefaults.FULL || current === fixtureDefaults.OUTLINE
-                    || !current.trim() ? fixtureDefaults[next] : current);
-                }}>
-                  <option value="OUTLINE">模块草案（先粗后细）</option>
-                  <option value="FULL">完整任务（一次生成）</option>
-                </select></label>
-                {scope === 'FULL' && <label>任务粒度 <select value={granularity} onChange={(event) => setGranularity(event.target.value as Granularity)}>
+                <label>任务粒度 <select value={granularity} onChange={(event) => setGranularity(event.target.value as Granularity)}>
                   <option value="coarse">粗略</option><option value="standard">标准</option><option value="fine">细致</option>
-                </select></label>}
-                {scope === 'OUTLINE' && <p className="muted">先生成 5–12 个模块与每模块一个粗任务；模块细化在后续步骤进行。</p>}
+                </select></label>
                 <label>额外约束（每行一项）<textarea value={constraints} onChange={(event) => setConstraints(event.target.value)} /></label>
                 <label>规划策略 JSON<textarea value={policyText} onChange={(event) => {
                   setPolicyText(event.target.value);
@@ -459,77 +429,23 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
             <span className="step-index" aria-hidden="true">3</span>
             <div className="step-body">
               <div className="step-head">
-                <strong>模块与合并</strong>
-                <span className="muted">{candidate
-                  ? (candidate.modules?.length
-                    ? candidate.modules.length + ' 个模块 · ' + candidate.proposal.tasks.length + ' 个粗任务'
-                    : candidate.proposal.tasks.length + ' 项待应用')
-                  : '等待规划结果'}</span>
+                <strong>候选任务</strong>
+                <span className="muted">{candidate ? candidate.proposal.tasks.length + ' 项待应用' : '等待规划结果'}</span>
               </div>
-              {candidate ? <>
-                {candidate.modules?.length ? <ul className="module-cards" aria-label="模块草案">
-                  {candidate.modules.map((module) => <li className="module-card" key={module.module_id}>
-                    <div className="module-card-head">
-                      <strong>{module.name}</strong>
-                      <span className="module-complexity" title={'复杂度 ' + module.complexity}>{complexityLabels[module.complexity]}</span>
-                    </div>
-                    <p className="muted">{module.module_id} · {module.requirement_ids.length} 个需求 ·
-                      {candidate.proposal.tasks.filter((task) => task.module_id === module.module_id).length} 个粗任务
-                      {module.depends_on.length ? ' · 依赖 ' + module.depends_on.join('、') : ''}</p>
-                    <p className="module-outputs">{module.outputs.map((output) => output.id).join(' · ')}</p>
-                  </li>)}
-                </ul> : null}
-                <div className="actions">
-                  <button className="primary" disabled={!specMatches || candidate.specId !== spec?.id}
-                    onClick={() => void act(async () => useCandidate())}>
-                    {candidate.modules?.length
-                      ? '合并 ' + candidate.modules.length + ' 个模块与粗任务到草稿'
-                      : '用 ' + candidate.proposal.tasks.length + ' 项候选任务替换当前草稿'}
-                  </button>
-                </div>
-              </> : <p className="muted">规划完成后在此合并模块与粗任务，或直接在右侧手动创建任务。</p>}
+              {candidate ? <div className="actions">
+                <button className="primary" disabled={!specMatches || candidate.specId !== spec?.id}
+                  onClick={() => void act(async () => useCandidate())}>用 {candidate.proposal.tasks.length} 项候选任务替换当前草稿</button>
+              </div> : <p className="muted">规划完成后在此应用到草稿，或直接在右侧手动创建任务。</p>}
             </div>
           </li>
           <li className="backend-step" data-state={stepState(4)}>
             <span className="step-index" aria-hidden="true">4</span>
             <div className="step-body">
               <div className="step-head">
-                <strong>合并与编排</strong>
+                <strong>编排</strong>
                 <span className="muted">{orchestratedPlan === workspace.plan ? '已生成批次'
-                  : !planReady ? '需先补全任务' : moduleCheck.issues.length ? '模块需先修复' : '可以编排'}</span>
+                  : planReady ? '可以编排' : '需先补全任务'}</span>
               </div>
-              {modules?.length ? <div className="backend-modules">
-                <p className="muted">模块校验 · {moduleCheck.issues.length ? moduleCheck.issues.length + ' 项问题'
-                  : (moduleCheck.warnings.length ? moduleCheck.warnings.length + ' 项提醒' : '通过')}</p>
-                <ul className="module-cards" aria-label="草稿模块">
-                  {modules.map((module) => {
-                    const focused = focusModule === module.module_id;
-                    return <li className="module-card" key={module.module_id} data-focus={focused || undefined}>
-                      <div className="module-card-head">
-                        <strong>{module.name}</strong>
-                        <span className="module-complexity" title={'复杂度 ' + module.complexity}>{complexityLabels[module.complexity]}</span>
-                      </div>
-                      <p className="muted">{module.module_id} ·
-                        {workspace.plan.tasks.filter((task) => task.module_id === module.module_id).length} 项任务</p>
-                      <button aria-pressed={focused} onClick={() => onFocusModule(focused ? null : module.module_id)}>
-                        {focused ? '取消聚焦' : '聚焦'}
-                      </button>
-                    </li>;
-                  })}
-                </ul>
-                {moduleCheck.issues.length > 0 && <ul className="module-issues" role="alert">
-                  {moduleCheck.issues.map((issue, index) => <li key={index}>{issue.path} · {issue.message}</li>)}
-                </ul>}
-                {moduleCheck.warnings.length > 0 && <ul className="module-issues muted">
-                  {moduleCheck.warnings.map((issue, index) => <li key={index}>{issue.path} · {issue.message}</li>)}
-                </ul>}
-                <div className="actions">
-                  <button onClick={() => {
-                    onFocusModule(null);
-                    update((previous) => ({ ...previous, modules: undefined }));
-                  }}>移除模块标注</button>
-                </div>
-              </div> : <p className="muted">当前草稿没有模块契约；完整任务流程仍可直接编排与保存。</p>}
               <div className="actions">
                 <button disabled={!planReady} onClick={() => void act(orchestrate)}>服务端编排</button>
               </div>

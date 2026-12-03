@@ -453,99 +453,6 @@
       "title": "Layout",
       "type": "object"
     },
-    "ModuleComplexity": {
-      "description": "复杂度只用于提示与预算评估，不改变校验规则。",
-      "enum": [
-        "S",
-        "M",
-        "L"
-      ],
-      "title": "ModuleComplexity",
-      "type": "string"
-    },
-    "ModuleContract": {
-      "additionalProperties": false,
-      "description": "模块级契约；module_id 在计划内唯一，outputs 的 id 在全计划唯一。",
-      "properties": {
-        "complexity": {
-          "$ref": "#/$defs/ModuleComplexity"
-        },
-        "depends_on": {
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
-            "type": "string"
-          },
-          "maxItems": 12,
-          "title": "Depends On",
-          "type": "array"
-        },
-        "goal": {
-          "maxLength": 2000,
-          "minLength": 1,
-          "title": "Goal",
-          "type": "string"
-        },
-        "module_id": {
-          "maxLength": 64,
-          "minLength": 1,
-          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
-          "title": "Module Id",
-          "type": "string"
-        },
-        "name": {
-          "maxLength": 120,
-          "minLength": 1,
-          "title": "Name",
-          "type": "string"
-        },
-        "outputs": {
-          "items": {
-            "$ref": "#/$defs/Deliverable"
-          },
-          "maxItems": 20,
-          "minItems": 1,
-          "title": "Outputs",
-          "type": "array"
-        },
-        "requirement_ids": {
-          "items": {
-            "maxLength": 64,
-            "minLength": 1,
-            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
-            "type": "string"
-          },
-          "maxItems": 200,
-          "minItems": 1,
-          "title": "Requirement Ids",
-          "type": "array"
-        },
-        "status": {
-          "$ref": "#/$defs/ModuleStatus",
-          "default": "draft"
-        }
-      },
-      "required": [
-        "module_id",
-        "name",
-        "goal",
-        "requirement_ids",
-        "depends_on",
-        "outputs",
-        "complexity"
-      ],
-      "title": "ModuleContract",
-      "type": "object"
-    },
-    "ModuleStatus": {
-      "enum": [
-        "draft",
-        "refined"
-      ],
-      "title": "ModuleStatus",
-      "type": "string"
-    },
     "OriginMode": {
       "enum": [
         "REAL",
@@ -1066,21 +973,6 @@
           "title": "Inputs",
           "type": "array"
         },
-        "module_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "minLength": 1,
-              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Module Id"
-        },
         "name": {
           "maxLength": 120,
           "minLength": 1,
@@ -1311,7 +1203,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "导出包：附带规格、规划约束与模块契约快照，便于离线解释计划来源。\n\n模块契约不写入不可变版本本身；保存时归档在版本行内，只通过导出包读取。",
+  "description": "导出包：附带规格与规划约束快照，便于离线解释计划来源。",
   "properties": {
     "layout": {
       "anyOf": [
@@ -1322,22 +1214,6 @@
           "type": "null"
         }
       ]
-    },
-    "modules": {
-      "anyOf": [
-        {
-          "items": {
-            "$ref": "#/$defs/ModuleContract"
-          },
-          "maxItems": 12,
-          "type": "array"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Modules"
     },
     "plan_revision": {
       "$ref": "#/$defs/PlanRevision"

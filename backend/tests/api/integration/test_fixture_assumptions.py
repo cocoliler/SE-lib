@@ -49,8 +49,7 @@ def test_fixture_poll_returns_readable_terminal_result(settings, case):
         else:
             assert run["status"] == "NEEDS_INPUT"
             proposal = run["proposal"]
-            # 契约新增可选 module_id；未归属模块的任务序列化为 null。
-            assert proposal["tasks"] == [{**item, "module_id": None} for item in payload["tasks"]]
+            assert proposal["tasks"] == payload["tasks"]
             assert proposal["blocking_questions"][:len(questions)] == questions
             assert any("approval" in q and "预约是否需要审批" in q for q in proposal["blocking_questions"])
             with app.state.sessionmaker() as session:

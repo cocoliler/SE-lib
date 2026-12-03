@@ -28,8 +28,6 @@ MAX_CONFIRMED_ASSUMPTIONS: Final[int] = 30
 # 计划与图规模
 MAX_TASKS: Final[int] = 100
 MAX_EDGES: Final[int] = 1000
-MAX_MODULES: Final[int] = 12
-MAX_MODULE_OUTPUTS: Final[int] = 20
 MAX_TASK_DEPENDENCIES: Final[int] = 99
 MAX_TASK_DELIVERABLES: Final[int] = 30
 MAX_TASK_INPUTS: Final[int] = 200

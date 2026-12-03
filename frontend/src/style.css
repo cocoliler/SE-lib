@@ -613,38 +613,3 @@ button.note-remove { visibility: hidden; width: 24px; min-height: 24px; padding:
 }
 .backend-step .backend-critical strong { display: block; font-size: 12px; }
 .backend-step .backend-critical p { margin-top: 4px; }
-
-/* 模块草案：卡片只承载契约摘要，模块不是运行时或调度单位 */
-.badge.module { background: var(--selection); color: var(--accent-ink); }
-.backend-step .module-cards { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-.backend-step .module-card {
-  padding: 8px 10px;
-  border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  background: var(--surface-muted);
-}
-.backend-step .module-card[data-focus="true"] { border-color: var(--primary); background: var(--selection); }
-.backend-step .module-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.backend-step .module-card-head strong { font-size: 13px; }
-.backend-step .module-complexity {
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--muted-badge);
-  color: var(--text-muted);
-  font-size: 11px;
-  text-align: center;
-}
-.backend-step .module-card p { margin-top: 3px; font-size: 11px; line-height: 1.5; }
-.backend-step .module-outputs { color: var(--accent-ink); word-break: break-all; }
-.backend-step .module-card button { margin-top: 6px; }
-.backend-step .module-issues {
-  margin: 8px 0 0;
-  padding-left: 18px;
-  font-size: 11px;
-  color: var(--danger);
-  display: grid;
-  gap: 2px;
-}
-.backend-step .module-issues.muted { color: var(--text-muted); }
-.backend-modules > p { margin-top: 6px; font-size: 12px; }

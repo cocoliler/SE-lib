@@ -14,13 +14,11 @@ from sqlalchemy.orm import Session
 from flowstudio_contracts import (
     DesignSpecContent,
     Layout,
-    ModuleContract,
     OriginMode,
     PlanningConfig,
     PlanningMode,
     PlanningPolicy,
     PlanningRun,
-    PlanningScope,
     PlanningStatus,
     PlanRevision,
     PlanSource,
@@ -223,14 +221,12 @@ def create_planning_run(
     mode: PlanningMode,
     config: PlanningConfig,
     fixture_id: str | None = None,
-    scope: PlanningScope = PlanningScope.FULL,
 ) -> PlanningRunRow:
     row = PlanningRunRow(
         id=new_id(),
         spec_revision_id=spec_revision_id,
         status=PlanningStatus.QUEUED.value,
         mode=mode.value,
-        scope=scope.value,
         config_json=dump(config.model_dump(mode="json", by_alias=True)),
         fixture_id=fixture_id,
         attempt_count=0,
@@ -278,7 +274,6 @@ def planning_run_model(row: PlanningRunRow) -> PlanningRun:
         id=row.id,
         spec_revision_id=row.spec_revision_id,
         mode=mode,
-        scope=PlanningScope(row.scope),
         status=status,
         config_snapshot=PlanningConfig.model_validate(load(row.config_json)),
         attempt_count=row.attempt_count,
@@ -286,11 +281,6 @@ def planning_run_model(row: PlanningRunRow) -> PlanningRun:
         usage=TokenUsage.model_validate(load(row.usage_json)) if row.usage_json else None,
         error=error,
         proposal=proposal,
-        modules=(
-            [ModuleContract.model_validate(item) for item in load(row.modules_json)]
-            if row.modules_json
-            else None
-        ),
         validation_report=ValidationReport.model_validate(load(row.report_json))
         if row.report_json
         else None,
@@ -316,7 +306,6 @@ def finish_run(
     *,
     status: PlanningStatus,
     proposal: TaskProposal | None,
-    modules: list[ModuleContract] | None,
     report: ValidationReport | None,
     error: RunError | None,
     usage: TokenUsage | None,
@@ -329,9 +318,6 @@ def finish_run(
             status=status.value,
             proposal_json=dump(proposal.model_dump(mode="json", by_alias=True))
             if proposal is not None
-            else None,
-            modules_json=dump([item.model_dump(mode="json", by_alias=True) for item in modules])
-            if modules
             else None,
             report_json=dump(report.model_dump(mode="json"))
             if report is not None
@@ -426,7 +412,6 @@ def insert_plan_revision(
     planning_run_id: str | None,
     parent_revision_id: str | None,
     policy: PlanningPolicy | None,
-    modules: list[ModuleContract] | None,
     source: PlanSource,
     origin_mode: OriginMode,
     confirmed_assumption_ids: Iterable[str],
@@ -451,9 +436,6 @@ def insert_plan_revision(
             planning_run_id=planning_run_id,
             parent_revision_id=parent_revision_id,
             policy_json=dump(policy.model_dump(mode="json", by_alias=True)) if policy else None,
-            modules_json=dump([item.model_dump(mode="json", by_alias=True) for item in modules])
-            if modules
-            else None,
             source=source.value,
             origin_mode=origin_mode.value,
             confirmed_assumption_ids_json=dump(sorted(confirmed_assumption_ids)),
@@ -468,7 +450,6 @@ def insert_plan_revision(
             TaskRow(
                 revision_id=revision_id,
                 task_id=task.task_id,
-                module_id=task.module_id,
                 name=task.name,
                 description=task.description,
                 category=task.category,
@@ -571,7 +552,6 @@ def hydrate_plan_revision(session: Session, row: PlanRevisionRow) -> PlanRevisio
             Task.model_validate(
                 {
                     "task_id": task_row.task_id,
-                    "module_id": task_row.module_id,
                     "name": task_row.name,
                     "description": task_row.description,
                     "category": task_row.category,
@@ -627,13 +607,6 @@ def hydrate_plan_revision(session: Session, row: PlanRevisionRow) -> PlanRevisio
         hash=row.hash,
         created_at=row.created_at,
     )
-
-
-def plan_revision_modules(row: PlanRevisionRow) -> list[ModuleContract] | None:
-    """模块契约只随导出包输出，不进入 PlanRevision 响应。"""
-    if not row.modules_json:
-        return None
-    return [ModuleContract.model_validate(item) for item in load(row.modules_json)]
 
 
 def list_plan_revisions(

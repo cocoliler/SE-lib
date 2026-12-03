@@ -25,7 +25,6 @@ from flowstudio_contracts import (
     PlanSource,
     Task,
     TaskProposal,
-    check_module_links,
     sha256_hex,
 )
 from flowstudio_contracts.api import SavePlanRequest, SavePlanResponse, SavePlanRevisionRequest
@@ -66,7 +65,7 @@ def plan_hash(
     origin_mode: str,
     confirmed_assumption_ids: list[str],
 ) -> str:
-    """计划 hash：含规格引用、任务、约束快照、来源与确认假设；排除 ID/时间/名称/模块/layout。"""
+    """计划 hash：含规格引用、任务、约束快照、来源与确认假设；排除 ID/时间/名称/layout。"""
     return sha256_hex(
         {
             "spec_revision_id": spec_revision_id,
@@ -206,21 +205,6 @@ def prepare_plan(
 
     _check_assumptions(request.tasks, request.confirmed_assumption_ids)
 
-    if request.modules is not None:
-        problems = check_module_links(request.modules, request.tasks)
-        if problems:
-            raise validation_failed(
-                "模块与任务不一致",
-                [
-                    make_issue(
-                        IssueCode.SOURCE_MISMATCH,
-                        "/modules",
-                        "；".join(problems),
-                        "调整模块归属或让模块产出与任务交付物一致后重新保存",
-                    )
-                ],
-            )
-
     build = build_plan(request.tasks, spec_revision.content, request.policy)
     if not build.validation_report.valid:
         raise validation_failed(
@@ -267,7 +251,6 @@ def _insert(
         planning_run_id=prepared.planning_run_id,
         parent_revision_id=parent_revision_id,
         policy=request.policy,
-        modules=request.modules,
         source=prepared.source,
         origin_mode=prepared.origin_mode,
         confirmed_assumption_ids=request.confirmed_assumption_ids,

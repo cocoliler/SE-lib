@@ -9,10 +9,8 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from flowstudio_contracts import (
-    ModuleContract,
     PlanningConfig,
     PlanningMode,
-    PlanningScope,
     RunError,
     SpecRevision,
     TaskProposal,
@@ -32,8 +30,6 @@ class AttemptRecord:
 @dataclass
 class PlanningOutcome:
     proposal: TaskProposal | None = None
-    # 仅 OUTLINE 运行携带；FULL 运行必须为空。
-    modules: list[ModuleContract] | None = None
     error: RunError | None = None
     usage: TokenUsage | None = None
     attempts: list[AttemptRecord] = field(default_factory=list)
@@ -47,7 +43,6 @@ class PlanningEngine(Protocol):
         self,
         *,
         mode: PlanningMode,
-        scope: PlanningScope,
         spec_revision: SpecRevision,
         config: PlanningConfig,
         fixture_id: str | None,

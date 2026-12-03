@@ -296,18 +296,12 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
   const lastTrigger = useRef<HTMLElement | null>(null);
   const [serverResult, setServerResult] = useState<{ workspace: Workspace; result: PlanDerivation } | null>(null);
   const [versionView, setVersionView] = useState<{ revision: PlanRevision; layout: Layout | null } | null>(null);
-  const [focusModule, setFocusModule] = useState<string | null>(null);
   const workspace = history?.workspace ?? project.workspace;
   const revision = versionView?.revision ?? null;
   const { spec, source, edited, orchestrated } = workspace;
   const plan: Plan = revision
     ? { schema_version: '1.0', tasks: revision.tasks, blocking_questions: [] }
     : workspace.plan;
-  const modules = revision ? undefined : workspace.modules;
-  const activeModule = focusModule && modules?.some((module) => module.module_id === focusModule) ? focusModule : null;
-  const visiblePlan: Plan = activeModule
-    ? { ...plan, tasks: plan.tasks.filter((task) => task.module_id === activeModule) }
-    : plan;
   const layout: Layout = revision ? versionView?.layout ?? emptyLayout() : workspace.layout;
   const specDraft = useMemo(() => spec ?? emptySpec(), [spec]);
   const specIssues = useMemo(() => spec ? validateSpec(spec) : [], [spec]);
@@ -364,7 +358,6 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
     setVersionView(null);
     setSelected(null);
     setDeleting(null);
-    setFocusModule(null);
     setTab(next);
     setLocateRequest(null);
   }
@@ -399,12 +392,11 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
     if (plan.tasks.length >= 100) { notice('每份计划最多包含 100 项任务'); return; }
     const id = 'task_' + crypto.randomUUID().replaceAll('-', '');
     update((previous) => ({
-      ...previous, plan: { ...previous.plan, tasks: [...previous.plan.tasks,
-        { ...newTask(id), ...(activeModule ? { module_id: activeModule } : {}) }] }, source: 'MANUAL',
+      ...previous, plan: { ...previous.plan, tasks: [...previous.plan.tasks, newTask(id)] }, source: 'MANUAL',
       orchestrated: false, edited: previous.plan.tasks.length > 0 || previous.edited,
     }));
     select(id);
-    notice(activeModule ? '已在模块 ' + activeModule + ' 添加空白任务' : '已添加空白任务，请填写任务字段');
+    notice('已添加空白任务，请填写任务字段');
   }
 
   function connect(upstream: string, target: string) {
@@ -464,8 +456,7 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
     else {
       const value = candidate.value;
       update((previous) => ({
-        ...previous, plan: value, modules: undefined, source: 'IMPORTED', planningRunId: undefined,
-        edited: false, orchestrated: false,
+        ...previous, plan: value, source: 'IMPORTED', planningRunId: undefined, edited: false, orchestrated: false,
         layout: { ...emptyLayout(), notes: previous.layout.notes.filter((note) => !value.tasks.some((item) => item.task_id === note.id)) },
       }));
       setSelected(null);
@@ -489,13 +480,11 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
     if (event.key === 'Escape' && selected) { event.stopPropagation(); closeDetails(); }
   }}>
     <WorkspaceColumns {...sidebar} backend={<div hidden={!!history || !!candidate}>
-      <BackendPanel project={project} update={update} publish={setServerResult} viewingVersion={!!versionView}
-        focusModule={activeModule} onFocusModule={setFocusModule}
-        onViewVersion={(view) => {
-          if (view) setHistory(null);
-          setSelected(null);
-          setVersionView(view);
-        }} />
+      <BackendPanel project={project} update={update} publish={setServerResult} viewingVersion={!!versionView} onViewVersion={(view) => {
+        if (view) setHistory(null);
+        setSelected(null);
+        setVersionView(view);
+      }} />
     </div>}>
         <nav className="tabs" aria-label="项目工作区">
           <button aria-current={tab === 'spec' ? 'page' : undefined} onClick={() => navigate('spec')}>设计规格</button>
@@ -574,10 +563,7 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
             {state !== 'NO_PLAN' && <span className={'badge ' + state.toLowerCase()}>{stateLabels[state]}</span>}
             {derived && <span className="badge server" title="来自服务端编排结果">服务端编排</span>}
             {source && !revision && <span className="badge" title={source}>{sourceLabels[source]}</span>}
-            {activeModule && <span className="badge module" title="只显示该模块的任务">模块 {activeModule}</span>}
-            {activeModule && <button className="reorchestrate" onClick={() => setFocusModule(null)}>显示全部任务</button>}
-            {plan.tasks.length > 0 && <span className="muted">{activeModule
-              ? visiblePlan.tasks.length + ' / ' + plan.tasks.length + ' 项任务' : plan.tasks.length + ' 项任务'}</span>}
+            {plan.tasks.length > 0 && <span className="muted">{plan.tasks.length} 项任务</span>}
             {!readonly && plan.tasks.length > 0 && <button className="reorchestrate" onClick={reorchestrate} disabled={!localAssessment.result || !ready}>重新编排</button>}
           </div>
           {!readonly && plan.blocking_questions.length > 0 && <section className="panel form-panel">
@@ -589,24 +575,22 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
           <Issues issues={planIssues} />
           <Issues issues={assessment.warnings} warning />
 
-          <div className={'plan-grid' + (task ? ' inspecting' : '') + (view === 'canvas' && showNavigator && visiblePlan.tasks.length ? ' with-navigator' : '')}>
-            {view === 'canvas' && showNavigator && plan.tasks.length > 0 && <TaskNavigator tasks={visiblePlan.tasks} result={current}
+          <div className={'plan-grid' + (task ? ' inspecting' : '') + (view === 'canvas' && showNavigator && plan.tasks.length ? ' with-navigator' : '')}>
+            {view === 'canvas' && showNavigator && plan.tasks.length > 0 && <TaskNavigator tasks={plan.tasks} result={current}
               selected={selected} locate={(id) => { select(id); setLocateRequest({ id }); }} />}
-            {view === 'canvas' ? <WorkflowCanvas key={history?.id ?? 'current'} plan={visiblePlan} layout={layout} readonly={readonly} theme={theme}
+            {view === 'canvas' ? <WorkflowCanvas key={history?.id ?? 'current'} plan={plan} layout={layout} readonly={readonly} theme={theme}
               batches={current?.batches} locateRequest={locateRequest}
               selected={selected} select={select} setLayout={(apply) => update((previous) => ({ ...previous, layout: apply(previous.layout) }))}
-              addTask={addTask} connect={connect} notice={notice} /> : visiblePlan.tasks.length
+              addTask={addTask} connect={connect} notice={notice} /> : plan.tasks.length
               ? <section className="panel task-table" aria-label="任务列表"><table>
-                <thead><tr><th>任务</th><th>阶段</th><th>建议角色</th>{modules?.length ? <th>模块</th> : null}<th>上游</th></tr></thead>
-                <tbody>{visiblePlan.tasks.map((item) => <tr key={item.task_id} className={item.task_id === selected ? 'selected' : ''}>
+                <thead><tr><th>任务</th><th>阶段</th><th>建议角色</th><th>上游</th></tr></thead>
+                <tbody>{plan.tasks.map((item) => <tr key={item.task_id} className={item.task_id === selected ? 'selected' : ''}>
                   <td><button className="link" aria-pressed={item.task_id === selected} onClick={() => select(item.task_id)}>
                     {item.name || '未命名任务'}</button><code>{item.task_id}</code></td>
-                  <td>{item.stage || '—'}</td><td>{item.assigned_role || '—'}</td>
-                  {modules?.length ? <td>{item.module_id ?? '—'}</td> : null}<td>{item.dependencies.length}</td>
+                  <td>{item.stage || '—'}</td><td>{item.assigned_role || '—'}</td><td>{item.dependencies.length}</td>
                 </tr>)}</tbody>
-              </table></section> : <Empty title={activeModule ? '该模块暂无任务' : '暂无任务规划'}>
-                <p>{readonly ? '此快照未包含任务。' : activeModule
-                  ? '点击「创建首个任务」会把新任务归入当前模块。' : '从手动创建任务开始，或导入已有计划。'}</p>
+              </table></section> : <Empty title="暂无任务规划">
+                <p>{readonly ? '此快照未包含任务。' : '从手动创建任务开始，或导入已有计划。'}</p>
                 {!readonly && <button className="primary" onClick={addTask}>创建首个任务</button>}
               </Empty>}
             {task && <div className="task-detail-column">
@@ -628,7 +612,7 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
               </section>}
             </div>}
           </div>
-          {current && !activeModule && <BatchPanel result={current} tasks={plan.tasks} select={select} />}
+          {current && <BatchPanel result={current} tasks={plan.tasks} select={select} />}
         </>}
     </WorkspaceColumns>
   </div>;

@@ -12,10 +12,8 @@ from time import monotonic as _snapshot_clock
 
 from flowstudio_contracts import (
     IssueSeverity,
-    ModuleContract,
     PlanningConfig,
     PlanningMode,
-    PlanningScope,
     RunError,
     RunFailureCode,
     SpecRevision,
@@ -29,7 +27,7 @@ from flowstudio_contracts.constants import MAX_BODY_BYTES, MAX_OUTPUT_TOKENS, RE
 from flowstudio_orchestration import OrchestrationLimitError, compute_input_hash, validate_workflow
 
 from .budget import BudgetError, RunBudget, aggregate_usage
-from .parser import ProposalError, parse_outline, parse_proposal, with_blocking_questions
+from .parser import ProposalError, parse_proposal, with_blocking_questions
 from .ports import LLMProvider
 from .prompt import build_prompt
 from .types import Message, ModelLimits, ProviderFailure, ProviderFailureKind, ProviderResponse
@@ -102,7 +100,6 @@ class ProposalResult:
     usage: TokenUsage
     diagnostics: tuple[AttemptDiagnostic, ...]
     proposal: TaskProposal | None = field(default=None, repr=False)
-    modules: list[ModuleContract] | None = None
     error: RunError | None = None
     graph_check: GraphCheck | None = field(default=None, repr=False)
     latest_report_check: GraphCheck | None = field(default=None, repr=False)
@@ -192,7 +189,6 @@ async def generate_proposal(
     mode: PlanningMode,
     provider: LLMProvider,
     *,
-    scope: PlanningScope = PlanningScope.FULL,
     fixture_id: str | None = None,
     monotonic: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -201,7 +197,7 @@ async def generate_proposal(
     """限时生成纯结构候选，调用方负责 Provider 生命周期与后续图校验。"""
     return await _generate_proposal(
         spec, config, mode, provider,
-        scope=scope, fixture_id=fixture_id, monotonic=monotonic, sleep=sleep,
+        fixture_id=fixture_id, monotonic=monotonic, sleep=sleep,
         estimate_input_tokens=estimate_input_tokens, validate_graph=False,
     )
 
@@ -212,7 +208,6 @@ async def generate_validated_proposal(
     mode: PlanningMode,
     provider: LLMProvider,
     *,
-    scope: PlanningScope = PlanningScope.FULL,
     fixture_id: str | None = None,
     monotonic: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -221,7 +216,7 @@ async def generate_validated_proposal(
     """限时生成并通过 D 校验的内部候选；运行终态和正式保存由应用层处理。"""
     return await _generate_proposal(
         spec, config, mode, provider,
-        scope=scope, fixture_id=fixture_id, monotonic=monotonic, sleep=sleep,
+        fixture_id=fixture_id, monotonic=monotonic, sleep=sleep,
         estimate_input_tokens=estimate_input_tokens, validate_graph=True,
     )
 
@@ -232,7 +227,6 @@ async def _generate_proposal(
     mode: PlanningMode,
     provider: LLMProvider,
     *,
-    scope: PlanningScope,
     fixture_id: str | None,
     monotonic: Callable[[], float],
     sleep: Callable[[float], Awaitable[None]],
@@ -248,7 +242,6 @@ async def _generate_proposal(
     def result(
         *,
         proposal: TaskProposal | None = None,
-        modules: list[ModuleContract] | None = None,
         error: RunError | None = None,
         graph_failure: GraphFailure | None = None,
     ) -> ProposalResult:
@@ -262,7 +255,6 @@ async def _generate_proposal(
             usage=aggregate_usage([item.actual_usage for item in diagnostics]),
             diagnostics=tuple(diagnostics),
             proposal=proposal,
-            modules=modules,
             error=error,
             graph_check=graph_check,
             latest_report_check=latest_report_check,
@@ -281,7 +273,7 @@ async def _generate_proposal(
         limits = provider.model_limits(model)
         if not isinstance(limits, ModelLimits):
             raise ValueError("模型限额无效")
-        initial_prompt = build_prompt(spec, config, validate_graph=validate_graph, scope=scope)
+        initial_prompt = build_prompt(spec, config, validate_graph=validate_graph)
     except BudgetError as error:
         return result(error=_run_error(error.code, str(error)))
     except (ValueError, TypeError):
@@ -330,7 +322,6 @@ async def _generate_proposal(
         actual_usage = response.usage if response is not None else failure.usage if failure is not None else None
         accounted, usage_unknown = budget.settle(reserved, actual_usage)
         proposal = None
-        modules = None
         repair_error = None
         graph_failure = None
         graph_limit = None
@@ -343,10 +334,7 @@ async def _generate_proposal(
             if failure is not None:
                 attempt_error = _run_error(_PROVIDER_CODES[failure.kind], str(failure), request_id)
             elif response is not None:
-                if scope is PlanningScope.OUTLINE:
-                    proposal, modules = parse_outline(response)
-                else:
-                    proposal = with_blocking_questions(parse_proposal(response))
+                proposal = with_blocking_questions(parse_proposal(response))
                 budget.check_deadline()
                 if validate_graph and not proposal.is_blocked:
                     try:
@@ -408,9 +396,9 @@ async def _generate_proposal(
             prompt = next_prompt
             continue
         if attempt_error is None and graph_failure is not None:
-            return result(modules=modules, graph_failure=graph_failure)
+            return result(graph_failure=graph_failure)
         if attempt_error is None and proposal is not None:
-            return result(proposal=proposal, modules=modules)
+            return result(proposal=proposal)
         if attempt_error is None:
             return result(error=_run_error(RunFailureCode.INTERNAL_ERROR, "模型 Provider 未返回有效响应"))
 

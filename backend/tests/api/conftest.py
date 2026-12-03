@@ -15,7 +15,7 @@ for path in (str(ROOT / "tech"), str(ROOT / "backend"), str(HERE)):
         sys.path.insert(0, path)
 
 from app.main import create_app  # noqa: E402
-from api_support import StubEngine, default_outlines, default_proposals, make_settings  # noqa: E402
+from api_support import StubEngine, default_proposals, make_settings  # noqa: E402
 
 
 @pytest.fixture()
@@ -25,7 +25,7 @@ def settings(tmp_path):
 
 @pytest.fixture()
 def stub_engine():
-    return StubEngine(default_proposals(), default_outlines())
+    return StubEngine(default_proposals())
 
 
 @pytest.fixture()

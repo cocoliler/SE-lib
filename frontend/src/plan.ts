@@ -1,7 +1,7 @@
 import specSchema from '../../tech/artifacts/schema/design-spec.schema.json';
 import taskSchema from '../../tech/artifacts/schema/task-proposal.schema.json';
 import derivationSchema from '../../tech/artifacts/schema/plan-derivation.schema.json';
-import type { DesignSpecContent, ModuleContract, TaskProposal } from './api/generated/contracts';
+import type { DesignSpecContent, TaskProposal } from './api/generated/contracts';
 export type { Requirement, Task } from './api/generated/contracts';
 import type { Task } from './api/generated/contracts';
 
@@ -90,12 +90,6 @@ function check(schema: Schema, value: unknown, path = '', draft = false, root: S
 
 export function normalizeContractText<T extends Plan | Spec>(value: T): T {
   return JSON.parse(JSON.stringify(value, (_, field) => typeof field === 'string' ? field.trim() : field));
-}
-
-/** 模块契约与任务共用同一套 trim 规则，保证提交后 id 与说明仍能对应。 */
-export function normalizeModules(modules: ModuleContract[] | undefined): ModuleContract[] | undefined {
-  if (!modules) return undefined;
-  return JSON.parse(JSON.stringify(modules, (_, field) => typeof field === 'string' ? field.trim() : field));
 }
 
 function duplicates(ids: string[], path: string): Issue[] {
@@ -251,74 +245,6 @@ export function assessPlan(value: unknown, spec: Spec): Assessment {
     }
   }
   return { issues, warnings, result: { edges, batches, order, stages: [...stages].map(([id, tasks]) => ({ id, tasks })) } };
-}
-
-export type ModuleAssessment = { issues: Issue[]; warnings: Issue[] };
-/** 与后端一致的上限；超过只提示拆分，不阻塞保存。 */
-const maxModuleTasks = 20;
-
-function moduleCycles(modules: ModuleContract[]): string[] {
-  const known = new Set(modules.map((module) => module.module_id));
-  const edges = new Map(modules.map((module) => [module.module_id, module.depends_on.filter((id) => known.has(id))]));
-  const visiting = new Set<string>(), done = new Set<string>(), cyclic = new Set<string>();
-  function visit(node: string) {
-    if (done.has(node)) return;
-    if (visiting.has(node)) { cyclic.add(node); return; }
-    visiting.add(node);
-    for (const next of edges.get(node) ?? []) visit(next);
-    visiting.delete(node);
-    done.add(node);
-  }
-  modules.forEach((module) => visit(module.module_id));
-  return [...cyclic].sort();
-}
-
-/** 模块契约与草稿任务的本地一致性检查；服务端保存时会用同一规则复核。 */
-export function assessModules(modules: ModuleContract[] | undefined, tasks: Task[]): ModuleAssessment {
-  const issues: Issue[] = [], warnings: Issue[] = [];
-  if (!modules) return { issues, warnings };
-  if (!modules.length) return { issues: [{ path: '/modules', message: '模块列表为空' }], warnings };
-  if (modules.length > 12) warnings.push({ path: '/modules', message: '模块超过 12 个，建议合并相邻模块' });
-  issues.push(...duplicates(modules.map((module) => module.module_id), '/modules'));
-  const known = new Set(modules.map((module) => module.module_id));
-  modules.forEach((module, index) => {
-    const path = '/modules/' + index;
-    module.depends_on.forEach((dependency, position) => {
-      if (dependency === module.module_id) issues.push({ path: path + '/depends_on/' + position, message: '模块不能依赖自身' });
-      else if (!known.has(dependency)) issues.push({ path: path + '/depends_on/' + position, message: '找不到模块 ' + dependency });
-    });
-    if (!module.requirement_ids.length) issues.push({ path: path + '/requirement_ids', message: '至少引用一个需求' });
-    if (!module.outputs.length) issues.push({ path: path + '/outputs', message: '模块至少需要一个产出' });
-  });
-  issues.push(...duplicates(modules.flatMap((module) => module.outputs.map((output) => output.id)), '/modules'));
-  moduleCycles(modules).forEach((id) => issues.push({ path: '/modules', message: '模块依赖存在环：' + id }));
-
-  const owned = new Map<string, Task[]>(modules.map((module) => [module.module_id, []]));
-  tasks.forEach((task, index) => {
-    if (!task.module_id) return;
-    const bucket = owned.get(task.module_id);
-    if (!bucket) issues.push({ path: '/tasks/' + index + '/module_id', message: '找不到模块 ' + task.module_id });
-    else bucket.push(task);
-  });
-  modules.forEach((module, index) => {
-    const path = '/modules/' + index;
-    const bucket = owned.get(module.module_id) ?? [];
-    if (!bucket.length) { issues.push({ path, message: '模块 ' + module.module_id + ' 没有任何任务' }); return; }
-    if (bucket.length > maxModuleTasks) {
-      warnings.push({ path, message: '模块 ' + module.module_id + ' 有 ' + bucket.length + ' 项任务，建议拆分' });
-    }
-    const delivered = new Map<string, string>(bucket.flatMap(
-      (task) => task.deliverables.map((item): [string, string] => [item.id, item.text]),
-    ));
-    module.outputs.forEach((output, position) => {
-      if (!delivered.has(output.id)) {
-        issues.push({ path: path + '/outputs/' + position, message: '产出没有对应交付物：' + output.id });
-      } else if (delivered.get(output.id) !== output.text) {
-        issues.push({ path: path + '/outputs/' + position, message: '产出说明与任务交付物不一致：' + output.id });
-      }
-    });
-  });
-  return { issues, warnings };
 }
 
 export function linkError(plan: Plan, source: string, target: string): string | undefined {
