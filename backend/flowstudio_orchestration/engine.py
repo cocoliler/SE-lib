@@ -33,7 +33,7 @@ from flowstudio_contracts import (
     TaskEdge,
     sha256_hex,
 )
-from flowstudio_contracts.constants import MAX_EDGES, MAX_TASKS
+from flowstudio_contracts.constants import MAX_EDGES, MAX_ISSUE_REFS, MAX_TASKS
 from flowstudio_contracts.validation import Coverage
 from flowstudio_contracts.workflow import PlanDerivation, ValidationReport
 
@@ -168,7 +168,7 @@ def evaluate(
         cycles = find_cycles(tuple(task_by_id), scan.children)
         if not cycles:
             raise RuntimeError("编排内部错误：存在未处理任务但未能定位环")
-        return _report([_cycle_issue(cycle) for cycle in cycles], (), coverage, digest), None
+        return _report([cycle_issue(cycle) for cycle in cycles], (), coverage, digest), None
 
     late = [item for rule in (*COVERAGE_RULES, *ADVISORY_RULES) for item in rule.check(context)]
     errors = [item for item in late if item.severity is IssueSeverity.ERROR]
@@ -204,19 +204,59 @@ def _report(
     )
 
 
-def _cycle_issue(cycle: Sequence[str]) -> Issue:
+def cycle_issue(cycle: Sequence[str]) -> Issue:
+    """把 `find_cycles` 的一条环（首尾同节点）转成 CYCLE 缺陷。
+
+    编排器与分析层共用这一处，保证同一个错误码只有一种定位语义：
+    只标环上节点，不把环的下游任务算进来。
+
+    两种越界都抛 `OrchestrationLimitError`（→ 422），不静默截断定位信息：
+    - 环长于 MAX_ISSUE_REFS：单条缺陷装不下这么多 task_ids/edges；
+    - 逐个列出节点的消息超过 BodyText 上限：只列前若干个并注明总数，
+      定位仍靠 task_ids，不受消息截短影响。
+    """
     nodes = list(cycle[:-1])
+    if len(nodes) > MAX_ISSUE_REFS:
+        raise OrchestrationLimitError(
+            "循环依赖的环过长，单条缺陷无法完整定位",
+            limit=MAX_ISSUE_REFS,
+            actual=len(nodes),
+        )
     edges = [
         TaskEdge(source=cycle[index], target=cycle[index + 1]) for index in range(len(cycle) - 1)
     ]
     return issue(
         IssueCode.CYCLE,
         "/tasks",
-        "循环依赖：" + " → ".join(cycle),
+        _cycle_message(cycle),
         task_ids=nodes,
         edges=edges,
         suggestion="移除或调整环上的依赖后重新编排；未处理集合中的环下游任务不算环上节点",
     )
+
+
+#: 与契约 `BodyText` 的 max_length 一致；由 test_cycle_issue_* 守住不漂移。
+_CYCLE_MESSAGE_LIMIT = 2000
+#: 预留给收尾的" → 首节点"（≤ 3+64 字符）和截短说明。
+_CYCLE_TAIL_RESERVE = 3 + 64 + 48
+
+
+def _cycle_message(cycle: Sequence[str]) -> str:
+    """环形消息：`A → B → C → A`。超长时少列中间节点，但首尾闭合标记始终保留。"""
+    nodes = list(cycle[:-1])
+    closing = f" → {cycle[0]}"
+    pieces: list[str] = []
+    used = len("循环依赖：") + len(closing)
+    for index, node in enumerate(nodes):
+        piece = f" → {node}" if index else node
+        if used + len(piece) > _CYCLE_MESSAGE_LIMIT - _CYCLE_TAIL_RESERVE:
+            break
+        pieces.append(piece)
+        used += len(piece)
+    message = "循环依赖：" + "".join(pieces) + closing
+    if len(pieces) < len(nodes):
+        message += f" …（环共 {len(nodes)} 个节点，仅列出前 {len(pieces)} 个）"
+    return message
 
 
 def _guard_sizes(tasks: Sequence[Task]) -> None:
