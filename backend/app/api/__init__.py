@@ -10,7 +10,7 @@ from fastapi import APIRouter
 
 from flowstudio_contracts import API_PREFIX
 
-from . import orchestrations, planning, plans, projects, specs
+from . import analysis, changes, orchestrations, planning, plans, projects, specs
 
 api_router = APIRouter(prefix=API_PREFIX)
 api_router.include_router(projects.router)
@@ -20,5 +20,7 @@ api_router.include_router(specs.validation_router)
 api_router.include_router(planning.router)
 api_router.include_router(orchestrations.router)
 api_router.include_router(plans.router)
+api_router.include_router(changes.router)
+api_router.include_router(analysis.router)
 
 __all__ = ["api_router"]
