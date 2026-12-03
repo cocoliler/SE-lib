@@ -5,7 +5,14 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from flowstudio_contracts import PlanningConfig, PlanningMode, RunError, RunFailureCode, SpecRevision
+from flowstudio_contracts import (
+    PlanningConfig,
+    PlanningMode,
+    PlanningScope,
+    RunError,
+    RunFailureCode,
+    SpecRevision,
+)
 from flowstudio_contracts.constants import MAX_OUTPUT_TOKENS, TOKEN_RESERVE_PER_RUN
 from flowstudio_pm.planner import GraphFailure, generate_validated_proposal
 from flowstudio_pm.providers.deepseek import DeepSeekProvider
@@ -31,6 +38,7 @@ class DefaultPlanningEngine:
         self,
         *,
         mode: PlanningMode,
+        scope: PlanningScope,
         spec_revision: SpecRevision,
         config: PlanningConfig,
         fixture_id: str | None,
@@ -38,11 +46,14 @@ class DefaultPlanningEngine:
     ) -> PlanningOutcome:
         if mode is PlanningMode.TEST:
             return self.fixture_engine.plan(
-                mode=mode, spec_revision=spec_revision, config=config, fixture_id=fixture_id, run_id=run_id
+                mode=mode, scope=scope, spec_revision=spec_revision, config=config,
+                fixture_id=fixture_id, run_id=run_id,
             )
-        return asyncio.run(self._plan_real(spec_revision, config))
+        return asyncio.run(self._plan_real(spec_revision, config, scope))
 
-    async def _plan_real(self, spec_revision: SpecRevision, config: PlanningConfig) -> PlanningOutcome:
+    async def _plan_real(
+        self, spec_revision: SpecRevision, config: PlanningConfig, scope: PlanningScope
+    ) -> PlanningOutcome:
         if not self._api_key:
             return PlanningOutcome(error=RunError(
                 code=RunFailureCode.MODEL_AUTH,
@@ -58,9 +69,11 @@ class DefaultPlanningEngine:
             ))
 
         async with provider:
-            result = await generate_validated_proposal(spec_revision, config, PlanningMode.REAL, provider)
+            result = await generate_validated_proposal(
+                spec_revision, config, PlanningMode.REAL, provider, scope=scope
+            )
 
-        proposal, error = result.proposal, result.error
+        proposal, modules, error = result.proposal, result.modules, result.error
         if error is None and result.graph_failure is not None:
             if result.graph_failure is GraphFailure.INVALID and result.latest_report_check is not None:
                 # The coordinator will record the rule violations with the terminal run.
@@ -74,6 +87,7 @@ class DefaultPlanningEngine:
                 )
         return PlanningOutcome(
             proposal=proposal,
+            modules=modules,
             error=error,
             usage=result.usage,
             attempts=[

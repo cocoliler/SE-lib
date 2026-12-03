@@ -1,4 +1,5 @@
 import { emptyPlan, isWorkspaceDraft, type Plan, type Source, type Spec } from './plan';
+import type { ModuleContract } from './api/generated/contracts';
 
 import { decodeLayout, encodeLayout, type Layout, type StoredLayout } from './layout';
 export type { Layout, Point } from './layout';
@@ -6,6 +7,8 @@ export type { Layout, Point } from './layout';
 export type Workspace = {
   spec: Spec | null;
   plan: Plan;
+  /** 草稿级模块契约；只随计划版本保存，不是运行时结构。 */
+  modules?: ModuleContract[];
   source: Source | null;
   edited: boolean;
   orchestrated: boolean;
@@ -24,6 +27,17 @@ export function createProject(name: string): Project {
   };
 }
 
+function isModuleDraft(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const module = value as Record<string, unknown>;
+  return typeof module.module_id === 'string' && typeof module.name === 'string'
+    && Array.isArray(module.requirement_ids) && Array.isArray(module.depends_on)
+    && Array.isArray(module.outputs)
+    && module.outputs.every((item) => !!item && typeof item === 'object'
+      && typeof (item as Record<string, unknown>).id === 'string')
+    && ['S', 'M', 'L'].includes(module.complexity as string);
+}
+
 export function readProjects(storage: Pick<Storage, 'getItem'>): Project[] {
   const raw = storage.getItem(key);
   if (raw === null) return [];
@@ -37,6 +51,7 @@ export function readProjects(storage: Pick<Storage, 'getItem'>): Project[] {
     if (!layout || !isWorkspaceDraft(workspace.spec, workspace.plan)
       || ![null, 'MANUAL', 'IMPORTED', 'PRESET'].includes(workspace.source)
       || (workspace.planningRunId !== undefined && typeof workspace.planningRunId !== 'string')
+      || (workspace.modules !== undefined && (!Array.isArray(workspace.modules) || !workspace.modules.every(isModuleDraft)))
       || typeof workspace.edited !== 'boolean' || typeof workspace.orchestrated !== 'boolean') {
       throw new Error('浏览器存储格式无法读取');
     }

@@ -13,8 +13,16 @@ from pydantic import Field, model_validator
 
 from .base import BodyText, Identifier, StrictModel, Uuid, enum_value, text
 from .codes import ErrorCode
-from .constants import API_PREFIX, MAX_PLAN_REVISION_NAME, PAGE_SIZE_MAX
-from .planning import PlanningConfig, PlanningMode, PlanningPolicy, PlanningRun, PlanningRunCreated
+from .constants import API_PREFIX, MAX_MODULES, MAX_PLAN_REVISION_NAME, PAGE_SIZE_MAX
+from .modules import ModuleContract
+from .planning import (
+    PlanningConfig,
+    PlanningMode,
+    PlanningPolicy,
+    PlanningRun,
+    PlanningRunCreated,
+    PlanningScope,
+)
 from .spec import DesignSpecContent
 from .tasks import Task
 from .validation import Issue, ValidationReport
@@ -50,6 +58,7 @@ class SpecValidationRequest(StrictModel):
 class CreatePlanningRunRequest(StrictModel):
     spec_revision_id: Uuid
     mode: enum_value(PlanningMode)
+    scope: enum_value(PlanningScope) = PlanningScope.FULL
     config: PlanningConfig
     fixture_id: Identifier | None = None
 
@@ -81,6 +90,7 @@ class SavePlanRequest(StrictModel):
     policy: PlanningPolicy | None = None
     tasks: Annotated[list[Task], Field(min_length=1)]
     confirmed_assumption_ids: list[Identifier]
+    modules: Annotated[list[ModuleContract], Field(max_length=MAX_MODULES)] | None = None
     layout: Layout | None = None
 
 

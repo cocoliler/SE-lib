@@ -9,7 +9,8 @@ from pydantic import ConfigDict, Field, model_validator
 
 from .base import BodyText, Identifier, StrictModel, UtcTimestamp, Uuid, duplicates, enum_value, text
 from .codes import RETRYABLE_RUN_FAILURES, RunFailureCode
-from .constants import MAX_PLANNING_ATTEMPTS, MAX_SPEC_CONSTRAINTS
+from .constants import MAX_MODULES, MAX_PLANNING_ATTEMPTS, MAX_SPEC_CONSTRAINTS
+from .modules import ModuleContract, check_module_links
 from .tasks import TaskProposal
 from .validation import ValidationReport
 
@@ -18,6 +19,13 @@ class Granularity(StrEnum):
     COARSE = "coarse"
     STANDARD = "standard"
     FINE = "fine"
+
+
+class PlanningScope(StrEnum):
+    """规划范围：FULL 一次生成全部任务；OUTLINE 只生成模块级草案。"""
+
+    FULL = "FULL"
+    OUTLINE = "OUTLINE"
 
 
 class PlanningMode(StrEnum):
@@ -123,11 +131,15 @@ class RunError(StrictModel):
 
 
 class PlanningRun(StrictModel):
-    """单次规划请求。SUCCEEDED 只表示候选通过结构/图校验，不代表已保存或已执行。"""
+    """单次规划请求。SUCCEEDED 只表示候选通过结构/图校验，不代表已保存或已执行。
+
+    OUTLINE 运行额外携带模块草案；模块与粗任务必须一一对应，且产出与交付物一致。
+    """
 
     id: Uuid
     spec_revision_id: Uuid
     mode: enum_value(PlanningMode)
+    scope: enum_value(PlanningScope) = PlanningScope.FULL
     status: enum_value(PlanningStatus)
     config_snapshot: PlanningConfig
     attempt_count: Annotated[int, Field(ge=0, le=MAX_PLANNING_ATTEMPTS)]
@@ -135,6 +147,7 @@ class PlanningRun(StrictModel):
     usage: TokenUsage | None = None
     error: RunError | None = None
     proposal: TaskProposal | None = None
+    modules: Annotated[list[ModuleContract], Field(max_length=MAX_MODULES)] | None = None
     validation_report: ValidationReport | None = None
     created_at: UtcTimestamp
     started_at: UtcTimestamp | None = None
@@ -162,6 +175,16 @@ class PlanningRun(StrictModel):
             raise ValueError("FAILED 必须包含 error 诊断")
         if self.status in (PlanningStatus.QUEUED, PlanningStatus.RUNNING) and self.finished_at is not None:
             raise ValueError("未终结的运行不能有 finished_at")
+        if self.scope is PlanningScope.OUTLINE:
+            if self.status is PlanningStatus.SUCCEEDED:
+                if not self.modules:
+                    raise ValueError("OUTLINE 成功必须包含模块草案")
+                assert self.proposal is not None  # 上面的 SUCCEEDED 分支已保证
+                problems = check_module_links(self.modules, self.proposal.tasks, require_all_tasks=True)
+                if problems:
+                    raise ValueError("模块草案与任务不一致：" + "；".join(problems))
+        elif self.modules is not None:
+            raise ValueError("FULL 规划不携带模块草案")
         return self
 
 

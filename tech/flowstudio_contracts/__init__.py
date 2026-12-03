@@ -8,12 +8,21 @@
 from .base import StrictModel, canonical_json, content_hash, sha256_hex
 from .codes import ERROR_HTTP_STATUS, ErrorCode, IssueCode, RunFailureCode
 from .constants import API_PREFIX, PROMPT_VERSION, RULES_VERSION, SCHEMA_VERSION
+from .modules import (
+    ModuleComplexity,
+    ModuleContract,
+    ModuleOutlinePayload,
+    ModuleStatus,
+    check_module_links,
+    check_outline_shape,
+)
 from .planning import (
     Granularity,
     PlanningConfig,
     PlanningMode,
     PlanningPolicy,
     PlanningRun,
+    PlanningScope,
     PlanningStatus,
     RunError,
     TokenUsage,
@@ -41,6 +50,10 @@ __all__ = [
     "IssueCode",
     "IssueSeverity",
     "Layout",
+    "ModuleComplexity",
+    "ModuleContract",
+    "ModuleOutlinePayload",
+    "ModuleStatus",
     "OriginMode",
     "PROMPT_VERSION",
     "PlanRevision",
@@ -49,6 +62,7 @@ __all__ = [
     "PlanningMode",
     "PlanningPolicy",
     "PlanningRun",
+    "PlanningScope",
     "PlanningStatus",
     "Project",
     "RULES_VERSION",
@@ -67,6 +81,8 @@ __all__ = [
     "TokenUsage",
     "ValidationReport",
     "canonical_json",
+    "check_module_links",
+    "check_outline_shape",
     "content_hash",
     "sha256_hex",
 ]
