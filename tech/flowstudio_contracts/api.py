@@ -13,8 +13,8 @@ from pydantic import Field, model_validator
 
 from .base import BodyText, Identifier, StrictModel, Uuid, enum_value, text
 from .codes import ErrorCode
-from .constants import API_PREFIX, MAX_MODULES, MAX_PLAN_REVISION_NAME, PAGE_SIZE_MAX
-from .modules import ModuleContract
+from .constants import API_PREFIX, MAX_MODULES, MAX_PLAN_REVISION_NAME, MAX_TASKS, PAGE_SIZE_MAX
+from .modules import ModuleContract, check_refine_base
 from .planning import (
     PlanningConfig,
     PlanningMode,
@@ -61,6 +61,13 @@ class CreatePlanningRunRequest(StrictModel):
     scope: enum_value(PlanningScope) = PlanningScope.FULL
     config: PlanningConfig
     fixture_id: Identifier | None = None
+    # 细化运行的目标与草稿基底；其他 scope 必须为空。
+    module_id: Identifier | None = None
+    task_id: Identifier | None = None
+    base_modules: Annotated[list[ModuleContract], Field(max_length=MAX_MODULES)] | None = None
+    base_tasks: Annotated[list[Task], Field(max_length=MAX_TASKS)] | None = None
+    locked_task_ids: Annotated[list[Identifier], Field(max_length=MAX_TASKS)] | None = None
+    instructions: BodyText | None = None
 
     @model_validator(mode="after")
     def _mode_matches_fixture(self) -> CreatePlanningRunRequest:
@@ -68,6 +75,38 @@ class CreatePlanningRunRequest(StrictModel):
             raise ValueError("TEST 模式必须指定 fixture_id")
         if self.mode is PlanningMode.REAL and self.fixture_id is not None:
             raise ValueError("REAL 模式禁止 fixture_id")
+        return self
+
+    @model_validator(mode="after")
+    def _scope_matches_payload(self) -> CreatePlanningRunRequest:
+        refine_fields = {
+            "module_id": self.module_id,
+            "task_id": self.task_id,
+            "base_modules": self.base_modules,
+            "base_tasks": self.base_tasks,
+            "locked_task_ids": self.locked_task_ids,
+            "instructions": self.instructions,
+        }
+        if not self.scope.is_refine:
+            extra = [name for name, value in refine_fields.items() if value is not None]
+            if extra:
+                raise ValueError("非细化规划不允许提交细化字段：" + ", ".join(extra))
+            return self
+        if self.scope is PlanningScope.MODULE_REFINE and self.task_id is not None:
+            raise ValueError("MODULE_REFINE 只能指定 module_id")
+        if self.scope is PlanningScope.TASK_REFINE and self.module_id is not None:
+            raise ValueError("TASK_REFINE 只能指定 task_id")
+        if self.base_modules is None or self.base_tasks is None:
+            raise ValueError("细化运行必须提交 base_modules 与 base_tasks")
+        problems = check_refine_base(
+            self.base_modules,
+            self.base_tasks,
+            module_id=self.module_id,
+            task_id=self.task_id,
+            locked_task_ids=self.locked_task_ids or (),
+        )
+        if problems:
+            raise ValueError("细化基底不一致：" + "；".join(problems))
         return self
 
 

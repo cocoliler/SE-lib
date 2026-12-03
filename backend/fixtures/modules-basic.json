@@ -33,6 +33,14 @@
         {
           "id": "booking_flow",
           "text": "预约主流程实现"
+        },
+        {
+          "id": "booking_calendar",
+          "text": "可预约时段查询"
+        },
+        {
+          "id": "booking_cancel",
+          "text": "预约改期与取消"
         }
       ],
       "complexity": "M",
@@ -130,10 +138,19 @@
         {
           "id": "booking_flow",
           "text": "预约主流程实现"
+        },
+        {
+          "id": "booking_calendar",
+          "text": "可预约时段查询"
+        },
+        {
+          "id": "booking_cancel",
+          "text": "预约改期与取消"
         }
       ],
       "acceptance_criteria": [
-        "并发提交冲突时段只有一个请求成功"
+        "并发提交冲突时段只有一个请求成功",
+        "时段查询与改期取消结果一致"
       ],
       "source_requirement_ids": [
         "R1"

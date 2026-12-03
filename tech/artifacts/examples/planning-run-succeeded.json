@@ -3,6 +3,8 @@
   "spec_revision_id": "33333333-3333-4333-8333-333333333333",
   "mode": "TEST",
   "scope": "FULL",
+  "module_id": null,
+  "task_id": null,
   "status": "SUCCEEDED",
   "config_snapshot": {
     "model": "configured-default",
@@ -224,6 +226,7 @@
     "blocking_questions": []
   },
   "modules": null,
+  "refine": null,
   "validation_report": {
     "valid": true,
     "errors": [],

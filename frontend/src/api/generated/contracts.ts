@@ -31,6 +31,12 @@ export type CreatePlanningRunRequest = {
   scope?: PlanningScope;
   config: PlanningConfig;
   fixture_id?: string | null;
+  module_id?: string | null;
+  task_id?: string | null;
+  base_modules?: ModuleContract[] | null;
+  base_tasks?: Task[] | null;
+  locked_task_ids?: string[] | null;
+  instructions?: string | null;
 };
 
 export type CreateProjectRequest = {
@@ -212,6 +218,8 @@ export type PlanningRun = {
   spec_revision_id: string;
   mode: PlanningMode;
   scope?: PlanningScope;
+  module_id?: string | null;
+  task_id?: string | null;
   status: PlanningStatus;
   config_snapshot: PlanningConfig;
   attempt_count: number;
@@ -220,6 +228,7 @@ export type PlanningRun = {
   error?: RunError | null;
   proposal?: TaskProposal | null;
   modules?: ModuleContract[] | null;
+  refine?: RefineInfo | null;
   validation_report?: ValidationReport | null;
   created_at: string;
   started_at?: string | null;
@@ -236,7 +245,7 @@ export type PlanningRunTasksResponse = {
   tasks: Task[];
 };
 
-export type PlanningScope = "FULL" | "OUTLINE";
+export type PlanningScope = "FULL" | "OUTLINE" | "MODULE_REFINE" | "TASK_REFINE";
 
 export type PlanningStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "NEEDS_INPUT" | "FAILED";
 
@@ -255,6 +264,20 @@ export type Project = {
 export type ProjectPage = {
   items: Project[];
   next_cursor: string | null;
+};
+
+export type RefineDiff = {
+  added_task_ids: string[];
+  removed_task_ids: string[];
+  changed_task_ids: string[];
+};
+
+export type RefineInfo = {
+  scope: PlanningScope;
+  module_id?: string | null;
+  task_id?: string | null;
+  base_hash: string;
+  diff: RefineDiff;
 };
 
 export type Requirement = {

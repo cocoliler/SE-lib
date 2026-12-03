@@ -348,6 +348,55 @@ export function removeTask(plan: Plan, id: string): Plan {
   };
 }
 
+/** 逐项采纳细化差异：未选中的新增/修改保持原样，删除只有被选中才生效。 */
+export type RefineSelection = { added: string[]; removed: string[]; changed: string[] };
+
+export function allRefineSelection(diff: { added_task_ids: string[]; removed_task_ids: string[]; changed_task_ids: string[] }): RefineSelection {
+  return {
+    added: [...diff.added_task_ids],
+    removed: [...diff.removed_task_ids],
+    changed: [...diff.changed_task_ids],
+  };
+}
+
+export function applyRefineDiff(plan: Plan, mergedTasks: Task[], selection: RefineSelection): Plan {
+  const merged = new Map(mergedTasks.map((task) => [task.task_id, task]));
+  const added = new Set(selection.added);
+  const removed = new Set(selection.removed);
+  const changed = new Set(selection.changed);
+  const tasks: Task[] = [];
+  for (const task of plan.tasks) {
+    if (removed.has(task.task_id)) continue;
+    const next = changed.has(task.task_id) ? merged.get(task.task_id) : undefined;
+    tasks.push(next ?? task);
+  }
+  for (const id of selection.added) {
+    if (!added.has(id) || tasks.some((task) => task.task_id === id)) continue;
+    const task = merged.get(id);
+    if (task) tasks.push(task);
+  }
+  // 采纳删除后清理残留引用；未采纳的缺失依赖仍交给本地校验提示。
+  const ids = new Set(tasks.map((task) => task.task_id));
+  return {
+    ...plan,
+    tasks: tasks.map((task) => ({
+      ...task,
+      dependencies: task.dependencies.filter((dependency) => ids.has(dependency)),
+      inputs: task.inputs.filter((input) => input.kind !== 'task' || ids.has(input.task_id)),
+    })),
+  };
+}
+
+/** 人工调整任务归属；null 表示移出模块，交由模块校验提示产出缺口。 */
+export function assignTaskModule(plan: Plan, taskId: string, moduleId: string | null): Plan {
+  return {
+    ...plan,
+    tasks: plan.tasks.map((task) => task.task_id === taskId
+      ? { ...task, module_id: moduleId }
+      : task),
+  };
+}
+
 export function planState(plan: Plan, assessment: Assessment, current: boolean, edited: boolean) {
   if (!plan.tasks.length && !assessment.issues.length) return 'NO_PLAN';
   if (assessment.issues.length) return 'PLAN_INVALID';

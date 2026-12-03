@@ -15,6 +15,7 @@ from .modules import (
     ModuleStatus,
     check_module_links,
     check_outline_shape,
+    check_refine_base,
 )
 from .planning import (
     Granularity,
@@ -24,6 +25,8 @@ from .planning import (
     PlanningRun,
     PlanningScope,
     PlanningStatus,
+    RefineDiff,
+    RefineInfo,
     RunError,
     TokenUsage,
 )
@@ -66,6 +69,8 @@ __all__ = [
     "PlanningStatus",
     "Project",
     "RULES_VERSION",
+    "RefineDiff",
+    "RefineInfo",
     "Requirement",
     "RequirementKind",
     "RequirementPriority",
@@ -83,6 +88,7 @@ __all__ = [
     "canonical_json",
     "check_module_links",
     "check_outline_shape",
+    "check_refine_base",
     "content_hash",
     "sha256_hex",
 ]

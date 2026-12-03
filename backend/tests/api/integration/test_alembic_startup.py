@@ -61,3 +61,11 @@ def test_alembic_startup_creates_schema(tmp_path, stub_engine) -> None:
     assert "module_id" in task_columns
     assert {"modules_json"} <= revision_columns
     assert {"scope", "modules_json"} <= run_columns
+    # P1 细化迁移：目标、草稿快照与 diff 都落在运行行内。
+    assert {
+        "target_module_id",
+        "target_task_id",
+        "base_json",
+        "base_hash",
+        "refine_json",
+    } <= run_columns

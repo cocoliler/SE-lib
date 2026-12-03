@@ -16,7 +16,7 @@ scope 为 HTTP 方法+资源路径。GET 不产生新版本。无用户鉴权系
 | GET /projects/{id}/spec-revisions | 分页 | 200 {items:SpecRevision[],next_cursor} |
 | GET /spec-revisions/{id} | 无 | 200 SpecRevision |
 | POST /spec-validations | {content:DesignSpecContent} | 200 ValidationReport；不能解析请求则422 |
-| POST /planning-runs | {spec_revision_id,mode,config:{granularity,model,planning_constraints,policy?},fixture_id?,scope?} | 202 {id,status:"QUEUED",poll_url}；TEST必须fixture，REAL禁止fixture；scope 缺省 FULL（兼容旧的一次性整图生成），OUTLINE 生成 5–12 个模块、每模块一个粗任务（前端界面默认 OUTLINE） |
+| POST /planning-runs | {spec_revision_id,mode,config:{granularity,model,planning_constraints,policy?},fixture_id?,scope?,module_id?,task_id?,base_modules?,base_tasks?,locked_task_ids?,instructions?} | 202 {id,status:"QUEUED",poll_url}；TEST必须fixture，REAL禁止fixture；scope 缺省 FULL（兼容旧的一次性整图生成），OUTLINE 生成 5–12 个模块（每模块一个粗任务），MODULE_REFINE/TASK_REFINE 必须携带目标与草稿基底（前端界面默认 OUTLINE） |
 | GET /planning-runs/{id} | 无 | 200 PlanningRun，proposal/report 可空，终态附结果或error |
 | GET /planning-runs/{id}/tasks | 无 | 200 {tasks:Task[]}；未SUCCEEDED返回409 RESULT_NOT_READY |
 | POST /orchestrations | {spec_revision_id,policy?,tasks:Task[]} | 200 {input_hash,edges,execution_stages,parallel_batches,ordered_task_ids,validation_report}；无效仍200 report.valid=false，派生结果空 |
@@ -41,7 +41,8 @@ model="configured-default" 是本系统解析的配置别名，服务端解析�
 ```json
 {"id":"22222222-2222-4222-8222-222222222222","status":"QUEUED","poll_url":"/api/v1/planning-runs/22222222-2222-4222-8222-222222222222"}
 ```
-终态 SUCCEEDED：响应含 proposal（OUTLINE 为 ModuleOutlinePayload，FULL 为 TaskProposal）、validation_report、mode、spec_revision_id、config_snapshot、attempt_count、usage。NEEDS_INPUT 的 proposal 含 blocking_questions；FAILED 的 error 包含 code/message，可返回部分响应仅供诊断，不能保存为正式计划。
+终态 SUCCEEDED：响应含 proposal（始终为 TaskProposal）、validation_report、mode、spec_revision_id、config_snapshot、attempt_count、usage；OUTLINE 额外携带 modules，细化携带合并后的完整任务与 `refine.diff`。NEEDS_INPUT 的 proposal 含 blocking_questions；FAILED 的 error 包含 code/message，可返回部分响应仅供诊断，不能保存为正式计划。
+细化请求的 `base_modules`/`base_tasks` 是当前草稿快照，服务端校验目标与锁定任务后入队；成功时 proposal 是合并后的完整任务集，`modules` 是完整模块契约，`refine` 记录 `base_hash` 与新增/删除/修改的任务 id。锁定任务原样保留；跨模块依赖通过模块 `outputs` 找回新生产者，找不到时等待目标子树全部出口；合并结果必须通过全局 `build_plan` 才返回 SUCCEEDED。
 图校验示例：
 ```json
 {"valid":false,"errors":[{"code":"MISSING_DEPENDENCY","severity":"error","path":"/tasks/1/dependencies/0","message":"任务 B 引用了不存在的 X","task_ids":["B"],"edges":[{"source":"X","target":"B"}],"suggestion":"修正引用或补充任务 X"}],"warnings":[],"coverage":{"covered_ids":[],"uncovered_ids":["FR-01"]},"rules_version":"1.0","input_hash":"0000000000000000000000000000000000000000000000000000000000000000"}

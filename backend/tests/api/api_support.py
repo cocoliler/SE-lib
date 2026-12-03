@@ -19,6 +19,7 @@ from flowstudio_contracts import (
 
 from app.config import Settings
 from app.providers.base import AttemptRecord, PlanningOutcome
+from app.providers.fixtures import synthetic_refinement
 
 
 def make_settings(tmp_path: Path, **overrides) -> Settings:
@@ -47,8 +48,28 @@ class StubEngine:
     def fixtures(self) -> tuple[str, ...]:
         return tuple(sorted({*self.proposals, *self.outlines}))
 
-    def plan(self, *, mode, scope, spec_revision, config, fixture_id, run_id):  # noqa: ANN001
+    def plan(self, *, mode, scope, spec_revision, config, fixture_id, run_id, base=None):  # noqa: ANN001
         if mode is PlanningMode.TEST:
+            if scope.is_refine:
+                assert base is not None
+                tasks, _ = synthetic_refinement(base=base, scope=scope)
+                proposal = TaskProposal.model_validate({
+                    "schema_version": "1.0",
+                    "tasks": tasks,
+                    "blocking_questions": [],
+                })
+                return PlanningOutcome(
+                    proposal=proposal,
+                    usage=None,
+                    attempts=[
+                        AttemptRecord(
+                            attempt_no=1,
+                            request_hash=sha256_hex({"run": run_id, "scope": scope.value}),
+                            response=proposal.model_dump(mode="json", by_alias=True),
+                            usage={"total_tokens": 0},
+                        )
+                    ],
+                )
             if scope is PlanningScope.OUTLINE:
                 payload = ModuleOutlinePayload.model_validate(self.outlines[fixture_id or ""])
                 proposal = TaskProposal.model_validate({
@@ -260,8 +281,37 @@ def diamond_outline() -> dict:
     }
 
 
+def multi_outline() -> dict:
+    """一个模块多个产出的样例，用于验证细化拆分与 diff。"""
+    data = task("T-DATA", reqs=("R1", "R2"), deliverable=("data_model",), module_id="M-DATA")
+    book = task(
+        "T-BOOK",
+        deps=("T-DATA",),
+        deliverable=("booking_flow", "booking_calendar", "booking_cancel"),
+        module_id="M-BOOK",
+    )
+    notify = task(
+        "T-NOTIFY",
+        deps=("T-BOOK",),
+        inputs=(input_task("T-BOOK", "booking_flow"),),
+        reqs=("R2",),
+        deliverable=("notify_flow",),
+        module_id="M-NOTIFY",
+    )
+    return {
+        "schema_version": "1.0",
+        "modules": [
+            outline_module("M-DATA", data, reqs=("R1", "R2"), complexity="L"),
+            outline_module("M-BOOK", book, deps=("M-DATA",)),
+            outline_module("M-NOTIFY", notify, deps=("M-BOOK",), reqs=("R2",), complexity="S"),
+        ],
+        "tasks": [data, book, notify],
+        "blocking_questions": [],
+    }
+
+
 def default_outlines() -> dict[str, dict]:
-    return {"modules-basic": diamond_outline()}
+    return {"modules-basic": diamond_outline(), "refine": multi_outline()}
 
 
 # --------------------------------------------------------------------------- HTTP 辅助

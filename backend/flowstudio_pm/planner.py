@@ -32,6 +32,7 @@ from .budget import BudgetError, RunBudget, aggregate_usage
 from .parser import ProposalError, parse_outline, parse_proposal, with_blocking_questions
 from .ports import LLMProvider
 from .prompt import build_prompt
+from .refine import RefineBase
 from .types import Message, ModelLimits, ProviderFailure, ProviderFailureKind, ProviderResponse
 
 
@@ -194,6 +195,7 @@ async def generate_proposal(
     *,
     scope: PlanningScope = PlanningScope.FULL,
     fixture_id: str | None = None,
+    base: RefineBase | None = None,
     monotonic: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     estimate_input_tokens: Callable[[Sequence[Message]], int] = estimate_input_tokens,
@@ -201,7 +203,7 @@ async def generate_proposal(
     """限时生成纯结构候选，调用方负责 Provider 生命周期与后续图校验。"""
     return await _generate_proposal(
         spec, config, mode, provider,
-        scope=scope, fixture_id=fixture_id, monotonic=monotonic, sleep=sleep,
+        scope=scope, fixture_id=fixture_id, base=base, monotonic=monotonic, sleep=sleep,
         estimate_input_tokens=estimate_input_tokens, validate_graph=False,
     )
 
@@ -214,14 +216,18 @@ async def generate_validated_proposal(
     *,
     scope: PlanningScope = PlanningScope.FULL,
     fixture_id: str | None = None,
+    base: RefineBase | None = None,
     monotonic: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     estimate_input_tokens: Callable[[Sequence[Message]], int] = estimate_input_tokens,
 ) -> ProposalResult:
-    """限时生成并通过 D 校验的内部候选；运行终态和正式保存由应用层处理。"""
+    """限时生成并通过 D 校验的内部候选；运行终态和正式保存由应用层处理。
+
+    细化只校验结构：子树的依赖会引用草稿中的其他任务，必须等合并后再做全局图校验。
+    """
     return await _generate_proposal(
         spec, config, mode, provider,
-        scope=scope, fixture_id=fixture_id, monotonic=monotonic, sleep=sleep,
+        scope=scope, fixture_id=fixture_id, base=base, monotonic=monotonic, sleep=sleep,
         estimate_input_tokens=estimate_input_tokens, validate_graph=True,
     )
 
@@ -234,12 +240,16 @@ async def _generate_proposal(
     *,
     scope: PlanningScope,
     fixture_id: str | None,
+    base: RefineBase | None,
     monotonic: Callable[[], float],
     sleep: Callable[[float], Awaitable[None]],
     estimate_input_tokens: Callable[[Sequence[Message]], int],
     validate_graph: bool,
 ) -> ProposalResult:
     """用同一循环处理结构修复、图修复与可重试的传输失败。"""
+    if scope.is_refine:
+        # 子树依赖草稿中的边界任务，只有合并后才能做全局图校验。
+        validate_graph = False
     snapshot_started = _snapshot_clock()
     diagnostics: list[AttemptDiagnostic] = []
     graph_check: GraphCheck | None = None
@@ -281,7 +291,9 @@ async def _generate_proposal(
         limits = provider.model_limits(model)
         if not isinstance(limits, ModelLimits):
             raise ValueError("模型限额无效")
-        initial_prompt = build_prompt(spec, config, validate_graph=validate_graph, scope=scope)
+        initial_prompt = build_prompt(
+            spec, config, validate_graph=validate_graph, scope=scope, base=base
+        )
     except BudgetError as error:
         return result(error=_run_error(error.code, str(error)))
     except (ValueError, TypeError):

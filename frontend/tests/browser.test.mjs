@@ -175,6 +175,35 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     await click('合并 4 个模块与粗任务到草稿');
     await text('模块与粗任务已合并到草稿。');
     await text('模块校验 · 通过');
+    // P1：只细化一个模块，其余模块保持不变，逐项采纳后仍能通过全局校验。
+    await evaluate(() => {
+      const card = [...document.querySelectorAll('.module-card')].find((item) =>
+        item.querySelector('.module-card-head strong')?.textContent.includes('预约主流程'));
+      [...card.querySelectorAll('button')]
+        .find((button) => button.textContent.trim() === 'AI 细化').click();
+    });
+    await text('细化完成');
+    await text('细化结果');
+    await text('新增任务');
+    await click('采纳选中变更');
+    await text('已采纳选中的细化变更');
+    await text('模块校验 · 通过');
+    const refined = await evaluate(() => {
+      const cards = [...document.querySelectorAll('.module-card')];
+      const named = (name) => cards.find((item) =>
+        item.querySelector('.module-card-head strong')?.textContent.includes(name));
+      const book = named('预约主流程');
+      return {
+        bookTasks: book.textContent.match(/(\d+) 项任务/)?.[1],
+        bookRefined: book.textContent.includes('已细化'),
+        dataTasks: named('领域数据模型').textContent.match(/(\d+) 项任务/)?.[1],
+        dataRefined: named('领域数据模型').textContent.includes('已细化'),
+      };
+    });
+    assert.equal(refined.bookTasks, '3', JSON.stringify(refined));
+    assert.equal(refined.bookRefined, true);
+    assert.equal(refined.dataTasks, '1');
+    assert.equal(refined.dataRefined, false);
     // 切回一次生成全部任务，继续验证原有的候选 → 编排 → 保存链路。
     await evaluate(() => {
       const scope = document.querySelector('select[aria-label="规划范围"]');

@@ -8,10 +8,10 @@
 | DesignSpec | id, project_id, latest_revision | 逻辑规格身份 |
 | SpecRevision | id, spec_id, revision(int≥1), content:DesignSpecContent, hash, created_at | 不可变；DesignSpecVersion 同义名 |
 | PlanningPolicy | schema_version, rules_version, allowed_stages?, allowed_roles?, allowed_categories?, allowed_stage_edges?, required_categories | 可选值对象；默认无额外限制，随请求保存快照 |
-| PlanningRun | id, spec_revision_id, config_snapshot, mode:REAL/TEST, status, attempt_count, usage?, error?, proposal?, created_at | 单次规划请求及诊断 |
+| PlanningRun | id, spec_revision_id, config_snapshot, mode:REAL/TEST, scope:FULL/OUTLINE/MODULE_REFINE/TASK_REFINE, module_id?, task_id?, status, attempt_count, usage?, error?, proposal?, modules?, refine?, created_at | 单次规划请求及诊断；细化运行只展开目标，其余草稿不变 |
 | WorkflowPlan | id, project_id, latest_revision | 计划身份 |
 | PlanRevision | id, plan_id, revision, spec_revision_id, planning_run_id?, parent_revision_id?, policy_snapshot, source:AI/TEST/MANUAL, origin_mode:REAL/TEST/NONE, confirmed_assumption_ids, tasks, edges, execution_stages, parallel_batches, ordered_task_ids, validation_report, hash, created_at | WorkflowVersion 同义名；不可变已保存快照 |
-| Task | 计划内稳定 task_id；详见任务专篇 | 不携带真实执行状态 |
+| Task | 计划内稳定 task_id，可选 module_id（规划分组，不是运行时单元）；详见任务专篇 | 不携带真实执行状态 |
 | TaskDependency | revision_id, source_task_id, target_task_id | 由 tasks.dependencies 派生 |
 | ValidationReport | valid:boolean, errors:Issue[], warnings:Issue[], coverage:{covered_ids,uncovered_ids}, rules_version, input_hash | 报告只适用于给定输入 |
 | Layout | plan_revision_id, revision, positions, notes, viewport | 独立可更新，不改变计划 hash |

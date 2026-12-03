@@ -171,6 +171,40 @@ def check_outline_shape(modules: Sequence[ModuleContract], tasks: Sequence[Task]
     return problems
 
 
+def check_refine_base(
+    modules: Sequence[ModuleContract],
+    tasks: Sequence[Task],
+    *,
+    module_id: str | None = None,
+    task_id: str | None = None,
+    locked_task_ids: Sequence[str] = (),
+) -> list[str]:
+    """校验细化运行提交的草稿基底；空列表表示可以开始细化。
+
+    基底必须是一份模块与任务彼此一致的草稿：目标存在、锁定任务属于该草稿，
+    且未锁定的目标不能被要求细化（否则会产生互相矛盾的指令）。
+    """
+    if not modules:
+        return ["细化需要完整的模块契约"]
+    problems = check_module_links(modules, tasks)
+    if module_id is None and task_id is None:
+        problems.append("细化目标缺失：必须指定 module_id 或 task_id")
+    if module_id is not None and module_id not in {module.module_id for module in modules}:
+        problems.append(f"目标模块不存在：{module_id}")
+    known_tasks = {task.task_id for task in tasks}
+    if task_id is not None and task_id not in known_tasks:
+        problems.append(f"目标任务不存在：{task_id}")
+    repeated = duplicates(locked_task_ids)
+    if repeated:
+        problems.append("锁定任务重复：" + ", ".join(sorted(repeated)))
+    unknown = sorted(set(locked_task_ids) - known_tasks)
+    if unknown:
+        problems.append("锁定了不存在的任务：" + ", ".join(unknown))
+    if task_id is not None and task_id in set(locked_task_ids):
+        problems.append(f"目标任务已锁定，不能细化：{task_id}")
+    return problems
+
+
 __all__ = [
     "ModuleComplexity",
     "ModuleContract",
@@ -178,4 +212,5 @@ __all__ = [
     "ModuleStatus",
     "check_module_links",
     "check_outline_shape",
+    "check_refine_base",
 ]

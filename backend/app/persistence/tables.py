@@ -77,9 +77,15 @@ class PlanningRunRow(Base):
     )
     status: Mapped[str] = mapped_column(String(20), nullable=False)
     mode: Mapped[str] = mapped_column(String(10), nullable=False)
-    # FULL 一次生成全部任务；OUTLINE 只生成模块草案。
-    scope: Mapped[str] = mapped_column(String(10), nullable=False, default="FULL")
+    # FULL 一次生成全部任务；OUTLINE 只生成模块草案；细化只展开目标模块或任务。
+    scope: Mapped[str] = mapped_column(String(20), nullable=False, default="FULL")
     modules_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 细化运行的目标与提交草稿快照；其他 scope 为空。
+    target_module_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    target_task_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    base_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    base_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    refine_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     config_json: Mapped[str] = mapped_column(Text, nullable=False)
     fixture_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     proposal_json: Mapped[str | None] = mapped_column(Text, nullable=True)

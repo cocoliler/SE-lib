@@ -9,6 +9,8 @@ export type Workspace = {
   plan: Plan;
   /** 草稿级模块契约；只随计划版本保存，不是运行时结构。 */
   modules?: ModuleContract[];
+  /** 已确认任务 id；细化时由服务端原样保留，不参与 diff。 */
+  lockedTaskIds?: string[];
   source: Source | null;
   edited: boolean;
   orchestrated: boolean;
@@ -52,6 +54,8 @@ export function readProjects(storage: Pick<Storage, 'getItem'>): Project[] {
       || ![null, 'MANUAL', 'IMPORTED', 'PRESET'].includes(workspace.source)
       || (workspace.planningRunId !== undefined && typeof workspace.planningRunId !== 'string')
       || (workspace.modules !== undefined && (!Array.isArray(workspace.modules) || !workspace.modules.every(isModuleDraft)))
+      || (workspace.lockedTaskIds !== undefined && (!Array.isArray(workspace.lockedTaskIds)
+        || !workspace.lockedTaskIds.every((id) => typeof id === 'string')))
       || typeof workspace.edited !== 'boolean' || typeof workspace.orchestrated !== 'boolean') {
       throw new Error('浏览器存储格式无法读取');
     }

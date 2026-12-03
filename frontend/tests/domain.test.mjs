@@ -8,7 +8,7 @@ async function load(path) {
   const result = await build({ entryPoints: [path], bundle: true, platform: 'node', format: 'esm', write: false });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
 }
-const { assessPlan, emptyPlan, emptySpec, linkError, newTask, planState, removeTask, validateSpec, validatePlanStructure, validateTaskProposal, normalizeContractText } = await load('src/plan.ts');
+const { assessPlan, emptyPlan, emptySpec, linkError, newTask, planState, removeTask, validateSpec, validatePlanStructure, validateTaskProposal, normalizeContractText, allRefineSelection, applyRefineDiff, assignTaskModule } = await load('src/plan.ts');
 const { createProject, readProjects, writeProjects, snapshot, readJson } = await load('src/storage.ts');
 
 test('空项目不包含规格和任务，空计划不报错', () => {
@@ -230,4 +230,30 @@ test('导入拒绝对象内的重复键，包括嵌套和转义等价键', async
   const separate = { items: [{ name: 1 }, { name: 2 }], text: '{"name":0,"name":0}' };
   assert.deepEqual(await readJson(new File([JSON.stringify(separate)], 'separate.json')), separate);
   await assert.rejects(readJson(new File([new Uint8Array([0xff])], 'invalid-encoding.json')), /UTF-8/);
+});
+
+test('细化 diff 逐项采纳、删除清理引用、归属可人工调整', () => {
+  const base = plan(task('A'), task('B', ['A']), task('C', ['B']));
+  const merged = [
+    { ...task('A'), module_id: 'M' },
+    { ...task('R1'), module_id: 'M' },
+    { ...task('R2'), module_id: 'M', dependencies: ['R1'] },
+    { ...task('B', ['R1']), module_id: 'M' },
+    { ...task('C', ['B']) },
+  ];
+  const diff = { added_task_ids: ['R1', 'R2'], removed_task_ids: ['A'], changed_task_ids: ['B'] };
+  const result = applyRefineDiff(base, merged, allRefineSelection(diff));
+  assert.deepEqual(result.tasks.map(({ task_id }) => task_id), ['B', 'C', 'R1', 'R2']);
+  assert.deepEqual(result.tasks.find(({ task_id }) => task_id === 'B').dependencies, ['R1']);
+  assert.ok(!result.tasks.some(({ task_id }) => task_id === 'A'));
+
+  const partial = applyRefineDiff(base, merged, { added: [], removed: [], changed: ['B'] });
+  assert.deepEqual(partial.tasks.map(({ task_id }) => task_id), ['A', 'B', 'C']);
+  // 修改被采纳但新上游未采纳时，失效依赖被清理，交给本地校验提示。
+  assert.deepEqual(partial.tasks.find(({ task_id }) => task_id === 'B').dependencies, []);
+
+  const moved = assignTaskModule(base, 'B', 'M-X');
+  assert.equal(moved.tasks[1].module_id, 'M-X');
+  assert.equal(base.tasks[1].module_id, undefined);
+  assert.equal(assignTaskModule(moved, 'B', null).tasks[1].module_id, null);
 });

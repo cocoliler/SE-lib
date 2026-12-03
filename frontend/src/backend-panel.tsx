@@ -3,11 +3,14 @@ import { createPortal } from 'react-dom';
 import { ApiFailure, backendApi } from './api/client';
 import type {
   Granularity, Layout as RemoteLayout, ModuleContract, PlanDerivation, PlanRevision, PlanRevisionSummary,
-  PlanningMode, PlanningPolicy, PlanningRun, PlanningScope, Project as RemoteProject, SavePlanRequest,
-  SpecRevision, TaskProposal,
+  PlanningMode, PlanningPolicy, PlanningRun, PlanningScope, Project as RemoteProject, RefineDiff, SavePlanRequest,
+  SpecRevision, Task, TaskProposal,
 } from './api/generated/contracts';
 import { decodeLayout, encodeLayout, type Layout } from './layout';
-import { assessModules, normalizeContractText, normalizeModules, validateSpec } from './plan';
+import {
+  allRefineSelection, applyRefineDiff, assessModules, assignTaskModule, normalizeContractText,
+  normalizeModules, validateSpec, type RefineSelection,
+} from './plan';
 import { emptyLayout, type Project, type Workspace } from './storage';
 
 type Binding = {
@@ -18,7 +21,7 @@ type Binding = {
 const statusLabels = {
   QUEUED: '排队中', RUNNING: '规划中', SUCCEEDED: '规划完成', NEEDS_INPUT: '需要补充信息', FAILED: '规划失败',
 };
-const fixtureDefaults: Record<PlanningScope, string> = { FULL: 'diamond', OUTLINE: 'modules-basic' };
+const fixtureDefaults: Record<'FULL' | 'OUTLINE', string> = { FULL: 'diamond', OUTLINE: 'modules-basic' };
 const complexityLabels = { S: '小', M: '中', L: '大' } as const;
 
 function readBinding(key: string): Binding | null {
@@ -64,6 +67,13 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
   const [now, setNow] = useState(Date.now);
   const [candidate, setCandidate] = useState<{
     specId: string; proposal: TaskProposal; modules?: ModuleContract[];
+  } | null>(null);
+  // 细化结果等待逐项采纳；base 保留引用用于检测草稿在等待期间是否被改动。
+  const [refine, setRefine] = useState<{
+    runId: string; moduleId: string | null; taskId: string | null;
+    basePlan: Workspace['plan']; baseModules: ModuleContract[] | undefined;
+    mergedTasks: Task[]; modules: ModuleContract[]; diff: RefineDiff;
+    selection: RefineSelection;
   } | null>(null);
   const [mode, setMode] = useState<PlanningMode>('REAL');
   const [scope, setScope] = useState<PlanningScope>('OUTLINE');
@@ -211,7 +221,7 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
     await followRun(created.id);
   }
 
-  async function followRun(id: string) {
+  async function waitForRun(id: string): Promise<PlanningRun> {
     const readStatus = async () => {
       try { return await api.run(id); }
       catch (error) {
@@ -227,6 +237,12 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
       next = await readStatus();
     }
     setRun(next);
+    track(null);
+    return next;
+  }
+
+  async function followRun(id: string) {
+    const next = await waitForRun(id);
     if (next.status === 'SUCCEEDED') {
       const { tasks } = await api.tasks(next.id);
       setCandidate({
@@ -235,13 +251,101 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
         modules: next.modules ?? undefined,
       });
     }
-    track(null);
+  }
+
+  function runConfig() {
+    return {
+      model: 'configured-default', granularity,
+      planning_constraints: constraints.split('\n').map((line) => line.trim()).filter(Boolean),
+      policy: policy(),
+    };
+  }
+
+  /** MODULE_REFINE 与 TASK_REFINE 共用同一条提交/合并路径，仅目标不同。 */
+  async function startRefine(target: { moduleId?: string; taskId?: string }) {
+    if (!spec || !specMatches || !modules) return;
+    setRefine(null);
+    setCandidate(null);
+    const created = await api.startRun({
+      spec_revision_id: spec.id, mode,
+      scope: target.moduleId ? 'MODULE_REFINE' : 'TASK_REFINE',
+      ...(mode === 'TEST' ? { fixture_id: fixture.trim() } : {}),
+      ...(target.moduleId ? { module_id: target.moduleId } : { task_id: target.taskId }),
+      base_modules: normalizeModules(workspace.modules),
+      base_tasks: normalizeContractText(workspace.plan).tasks,
+      locked_task_ids: workspace.lockedTaskIds ?? [],
+      config: runConfig(),
+    });
+    track(created.id);
+    const next = await waitForRun(created.id);
+    if (next.status !== 'SUCCEEDED' || !next.proposal || !next.modules || !next.refine) {
+      setMessage('细化未完成：' + statusLabels[next.status]
+        + (next.error ? ' · ' + next.error.message : ''));
+      return;
+    }
+    const diff = next.refine.diff;
+    setRefine({
+      runId: next.id, moduleId: next.module_id ?? null, taskId: next.task_id ?? null,
+      basePlan: workspace.plan, baseModules: workspace.modules,
+      mergedTasks: next.proposal.tasks, modules: next.modules, diff,
+      selection: allRefineSelection(diff),
+    });
+    if (next.module_id) onFocusModule(next.module_id);
+    setMessage('细化完成：新增 ' + diff.added_task_ids.length + ' · 删除 ' + diff.removed_task_ids.length
+      + ' · 调整 ' + diff.changed_task_ids.length + '；请逐项采纳。');
+  }
+
+  function applyRefine() {
+    if (!refine) return;
+    if (workspace.plan !== refine.basePlan || workspace.modules !== refine.baseModules) {
+      setMessage('草稿在细化期间发生变化，请重新细化。');
+      setRefine(null);
+      return;
+    }
+    const nextPlan = applyRefineDiff(refine.basePlan, refine.mergedTasks, refine.selection);
+    update((previous) => ({
+      ...previous, plan: nextPlan, modules: refine.modules,
+      edited: true, orchestrated: false, source: null,
+    }));
+    publish(null);
+    setRefine(null);
+    setMessage('已采纳选中的细化变更；请检查模块与全局校验。');
+  }
+
+  function toggleRefine(field: keyof RefineSelection, id: string) {
+    if (!refine) return;
+    const current = refine.selection[field];
+    setRefine({
+      ...refine,
+      selection: {
+        ...refine.selection,
+        [field]: current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+      },
+    });
+  }
+
+  function moveTask(taskId: string, moduleId: string | null) {
+    update((previous) => ({
+      ...previous,
+      plan: assignTaskModule(previous.plan, taskId, moduleId),
+      edited: true, orchestrated: false,
+    }));
+    publish(null);
+  }
+
+  function toggleLock(taskId: string) {
+    update((previous) => {
+      const locked = new Set(previous.lockedTaskIds ?? []);
+      if (locked.has(taskId)) locked.delete(taskId);
+      else locked.add(taskId);
+      return { ...previous, lockedTaskIds: [...locked].sort() };
+    });
   }
 
   function useCandidate() {
     if (!candidate || !run || !binding || !specMatches || candidate.specId !== spec?.id) return;
     update((previous) => ({ ...previous, plan: candidate.proposal, modules: normalizeModules(candidate.modules),
-      edited: false, orchestrated: false, source: null, planningRunId: run.id, layout: emptyLayout() }));
+      lockedTaskIds: [], edited: false, orchestrated: false, source: null, planningRunId: run.id, layout: emptyLayout() }));
     remember({ ...binding, origin: { id: run.id, specId: candidate.specId, policy: run.config_snapshot.policy ?? null } });
     setCandidate(null);
     setOrchestratedPlan(null);
@@ -352,6 +456,21 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
   const layoutMatches = !!specMatches && !!viewed && viewed.id === head?.id &&
     viewed.spec_revision_id === spec?.id && equal(tasksById(viewed.tasks), tasksById(normalizeContractText(workspace.plan).tasks));
 
+  function refineGroup(field: keyof RefineSelection, title: string, ids: string[], lookup: Task[]) {
+    if (!ids.length) return null;
+    return <fieldset className="refine-group">
+      <legend>{title} <span className="muted">{ids.length}</span></legend>
+      {ids.map((id) => {
+        const task = lookup.find((item) => item.task_id === id);
+        return <label key={id}>
+          <input type="checkbox" checked={refine?.selection[field].includes(id) ?? false}
+            onChange={() => toggleRefine(field, id)} />
+          <span>{task?.name || id}</span>
+        </label>;
+      })}
+    </fieldset>;
+  }
+
   return <details className="panel backend-panel" onToggle={(event) => {
     if (event.currentTarget.open && binding && !ready && !failure) void act(() => refresh(binding));
   }}>
@@ -415,7 +534,7 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
                   <span className="options-values">{optionsSummary}</span>
                 </summary>
                 <label>规划范围 <select aria-label="规划范围" value={scope} onChange={(event) => {
-                  const next = event.target.value as PlanningScope;
+                  const next = event.target.value as 'FULL' | 'OUTLINE';
                   setScope(next);
                   setFixture((current) => current === fixtureDefaults.FULL || current === fixtureDefaults.OUTLINE
                     || !current.trim() ? fixtureDefaults[next] : current);
@@ -504,19 +623,62 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
                 <ul className="module-cards" aria-label="草稿模块">
                   {modules.map((module) => {
                     const focused = focusModule === module.module_id;
+                    const owned = workspace.plan.tasks.filter((task) => task.module_id === module.module_id);
                     return <li className="module-card" key={module.module_id} data-focus={focused || undefined}>
                       <div className="module-card-head">
                         <strong>{module.name}</strong>
                         <span className="module-complexity" title={'复杂度 ' + module.complexity}>{complexityLabels[module.complexity]}</span>
                       </div>
-                      <p className="muted">{module.module_id} ·
-                        {workspace.plan.tasks.filter((task) => task.module_id === module.module_id).length} 项任务</p>
-                      <button aria-pressed={focused} onClick={() => onFocusModule(focused ? null : module.module_id)}>
-                        {focused ? '取消聚焦' : '聚焦'}
-                      </button>
+                      <p className="muted">{module.module_id} · {owned.length} 项任务 ·
+                        {module.status === 'refined' ? '已细化' : '草案'}</p>
+                      <div className="actions">
+                        <button aria-pressed={focused} onClick={() => onFocusModule(focused ? null : module.module_id)}>
+                          {focused ? '取消聚焦' : '聚焦'}
+                        </button>
+                        <button disabled={busy || !specMatches || moduleCheck.issues.length > 0}
+                          onClick={() => void act(async () => startRefine({ moduleId: module.module_id }))}>
+                          AI 细化
+                        </button>
+                      </div>
+                      {owned.length > 0 && <details className="module-task-list">
+                        <summary>任务、归属与锁定 <span className="muted">{owned.length}</span></summary>
+                        <ul>
+                          {owned.map((task) => {
+                            const locked = (workspace.lockedTaskIds ?? []).includes(task.task_id);
+                            return <li className="module-task" key={task.task_id}>
+                              <label className="module-task-lock">
+                                <input type="checkbox" aria-label={'锁定 ' + task.task_id} checked={locked}
+                                  onChange={() => toggleLock(task.task_id)} />锁定
+                              </label>
+                              <span className="module-task-name">{task.name || task.task_id}</span>
+                              <select aria-label={'归属 ' + task.task_id} value={task.module_id ?? ''}
+                                onChange={(event) => moveTask(task.task_id, event.target.value || null)}>
+                                <option value="">无归属</option>
+                                {modules.map((item) => <option key={item.module_id} value={item.module_id}>{item.name}</option>)}
+                              </select>
+                              <button disabled={busy || locked || moduleCheck.issues.length > 0}
+                                onClick={() => void act(async () => startRefine({ taskId: task.task_id }))}>
+                                细化任务
+                              </button>
+                            </li>;
+                          })}
+                        </ul>
+                      </details>}
                     </li>;
                   })}
                 </ul>
+                {refine && <div className="backend-refine" role="region" aria-label="细化差异">
+                  <p><strong>细化结果</strong> · {refine.moduleId ?? refine.taskId} ·
+                    新增 {refine.diff.added_task_ids.length} · 删除 {refine.diff.removed_task_ids.length} ·
+                    调整 {refine.diff.changed_task_ids.length}</p>
+                  {refineGroup('added', '新增任务', refine.diff.added_task_ids, refine.mergedTasks)}
+                  {refineGroup('removed', '删除任务', refine.diff.removed_task_ids, refine.basePlan.tasks)}
+                  {refineGroup('changed', '调整任务', refine.diff.changed_task_ids, refine.mergedTasks)}
+                  <div className="actions">
+                    <button className="primary" disabled={busy} onClick={applyRefine}>采纳选中变更</button>
+                    <button disabled={busy} onClick={() => setRefine(null)}>放弃细化</button>
+                  </div>
+                </div>}
                 {moduleCheck.issues.length > 0 && <ul className="module-issues" role="alert">
                   {moduleCheck.issues.map((issue, index) => <li key={index}>{issue.path} · {issue.message}</li>)}
                 </ul>}
@@ -526,7 +688,7 @@ export function BackendPanel({ project, update, publish, viewingVersion, onViewV
                 <div className="actions">
                   <button onClick={() => {
                     onFocusModule(null);
-                    update((previous) => ({ ...previous, modules: undefined }));
+                    update((previous) => ({ ...previous, modules: undefined, lockedTaskIds: [] }));
                   }}>移除模块标注</button>
                 </div>
               </div> : <p className="muted">当前草稿没有模块契约；完整任务流程仍可直接编排与保存。</p>}

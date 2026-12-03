@@ -464,7 +464,7 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
     else {
       const value = candidate.value;
       update((previous) => ({
-        ...previous, plan: value, modules: undefined, source: 'IMPORTED', planningRunId: undefined,
+        ...previous, plan: value, modules: undefined, lockedTaskIds: [], source: 'IMPORTED', planningRunId: undefined,
         edited: false, orchestrated: false,
         layout: { ...emptyLayout(), notes: previous.layout.notes.filter((note) => !value.tasks.some((item) => item.task_id === note.id)) },
       }));

@@ -26,6 +26,7 @@ from flowstudio_contracts import (
     PlanSource,
     Project,
     RULES_VERSION,
+    RefineInfo,
     RunError,
     RunFailureCode,
     SpecRevision,
@@ -224,6 +225,11 @@ def create_planning_run(
     config: PlanningConfig,
     fixture_id: str | None = None,
     scope: PlanningScope = PlanningScope.FULL,
+    *,
+    module_id: str | None = None,
+    task_id: str | None = None,
+    base: dict[str, Any] | None = None,
+    base_hash: str | None = None,
 ) -> PlanningRunRow:
     row = PlanningRunRow(
         id=new_id(),
@@ -231,6 +237,10 @@ def create_planning_run(
         status=PlanningStatus.QUEUED.value,
         mode=mode.value,
         scope=scope.value,
+        target_module_id=module_id,
+        target_task_id=task_id,
+        base_json=dump(base) if base is not None else None,
+        base_hash=base_hash,
         config_json=dump(config.model_dump(mode="json", by_alias=True)),
         fixture_id=fixture_id,
         attempt_count=0,
@@ -279,6 +289,8 @@ def planning_run_model(row: PlanningRunRow) -> PlanningRun:
         spec_revision_id=row.spec_revision_id,
         mode=mode,
         scope=PlanningScope(row.scope),
+        module_id=row.target_module_id,
+        task_id=row.target_task_id,
         status=status,
         config_snapshot=PlanningConfig.model_validate(load(row.config_json)),
         attempt_count=row.attempt_count,
@@ -291,6 +303,7 @@ def planning_run_model(row: PlanningRunRow) -> PlanningRun:
             if row.modules_json
             else None
         ),
+        refine=RefineInfo.model_validate(load(row.refine_json)) if row.refine_json else None,
         validation_report=ValidationReport.model_validate(load(row.report_json))
         if row.report_json
         else None,
@@ -321,6 +334,7 @@ def finish_run(
     error: RunError | None,
     usage: TokenUsage | None,
     attempt_count: int,
+    refine: RefineInfo | None = None,
 ) -> None:
     session.execute(
         update(PlanningRunRow)
@@ -333,6 +347,9 @@ def finish_run(
             modules_json=dump([item.model_dump(mode="json", by_alias=True) for item in modules])
             if modules
             else None,
+            refine_json=dump(refine.model_dump(mode="json", by_alias=True))
+            if refine is not None
+            else None,
             report_json=dump(report.model_dump(mode="json"))
             if report is not None
             else None,
@@ -341,6 +358,11 @@ def finish_run(
             attempt_count=attempt_count,
         )
     )
+
+
+def planning_run_base(row: PlanningRunRow) -> dict[str, Any] | None:
+    """细化运行提交的草稿快照；其他运行返回 None。"""
+    return load(row.base_json) if row.base_json else None
 
 
 def add_attempt(

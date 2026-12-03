@@ -129,6 +129,38 @@
       "CreatePlanningRunRequest": {
         "additionalProperties": false,
         "properties": {
+          "base_modules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModuleContract"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Base Modules"
+          },
+          "base_tasks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Task"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Base Tasks"
+          },
           "config": {
             "$ref": "#/components/schemas/PlanningConfig"
           },
@@ -147,8 +179,56 @@
             "default": null,
             "title": "Fixture Id"
           },
+          "instructions": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Instructions"
+          },
+          "locked_task_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Locked Task Ids"
+          },
           "mode": {
             "$ref": "#/components/schemas/PlanningMode"
+          },
+          "module_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Module Id"
           },
           "scope": {
             "$ref": "#/components/schemas/PlanningScope",
@@ -158,6 +238,21 @@
             "format": "uuid",
             "title": "Spec Revision Id",
             "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Task Id"
           }
         },
         "required": [
@@ -1331,7 +1426,7 @@
       },
       "PlanningRun": {
         "additionalProperties": false,
-        "description": "单次规划请求。SUCCEEDED 只表示候选通过结构/图校验，不代表已保存或已执行。\n\nOUTLINE 运行额外携带模块草案；模块与粗任务必须一一对应，且产出与交付物一致。",
+        "description": "单次规划请求。SUCCEEDED 只表示候选通过结构/图校验，不代表已保存或已执行。\n\nOUTLINE 运行携带模块草案；模块与粗任务必须一一对应，且产出与交付物一致。\n细化运行携带合并后的完整任务与模块契约，`refine.diff` 标明相对提交草稿的变化。",
         "properties": {
           "attempt_count": {
             "maximum": 3,
@@ -1394,6 +1489,21 @@
           "mode": {
             "$ref": "#/components/schemas/PlanningMode"
           },
+          "module_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Module Id"
+          },
           "modules": {
             "anyOf": [
               {
@@ -1414,6 +1524,17 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/TaskProposal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "refine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefineInfo"
               },
               {
                 "type": "null"
@@ -1445,6 +1566,21 @@
           },
           "status": {
             "$ref": "#/components/schemas/PlanningStatus"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Task Id"
           },
           "usage": {
             "anyOf": [
@@ -1527,10 +1663,12 @@
         "type": "object"
       },
       "PlanningScope": {
-        "description": "规划范围：FULL 一次生成全部任务；OUTLINE 只生成模块级草案。",
+        "description": "规划范围：全量、模块草案、模块细化与单任务子树细化。\n\n`MODULE_REFINE` 只展开一个模块；`TASK_REFINE` 复用同一合并机制，\n把范围换成选中任务的子树。其余模块与未涉及的任务保持不变。",
         "enum": [
           "FULL",
-          "OUTLINE"
+          "OUTLINE",
+          "MODULE_REFINE",
+          "TASK_REFINE"
         ],
         "title": "PlanningScope",
         "type": "string"
@@ -1635,6 +1773,107 @@
           "next_cursor"
         ],
         "title": "ProjectPage",
+        "type": "object"
+      },
+      "RefineDiff": {
+        "additionalProperties": false,
+        "description": "细化结果相对提交草稿的三组任务 id；客户端据此逐项采纳。\n\n只记录 id，不复制任务正文：完整合并结果仍在 `PlanRevision`/`proposal` 里，\n避免同一份任务在两个字段中漂移。",
+        "properties": {
+          "added_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Added Task Ids",
+            "type": "array"
+          },
+          "changed_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Changed Task Ids",
+            "type": "array"
+          },
+          "removed_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Removed Task Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added_task_ids",
+          "removed_task_ids",
+          "changed_task_ids"
+        ],
+        "title": "RefineDiff",
+        "type": "object"
+      },
+      "RefineInfo": {
+        "additionalProperties": false,
+        "description": "一次细化运行的来源与差异；仅细化 scope 携带。",
+        "properties": {
+          "base_hash": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Base Hash",
+            "type": "string"
+          },
+          "diff": {
+            "$ref": "#/components/schemas/RefineDiff"
+          },
+          "module_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Module Id"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/PlanningScope"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "scope",
+          "base_hash",
+          "diff"
+        ],
+        "title": "RefineInfo",
         "type": "object"
       },
       "Requirement": {

@@ -9,7 +9,7 @@ from pydantic import ConfigDict, Field, model_validator
 
 from .base import BodyText, Identifier, StrictModel, UtcTimestamp, Uuid, duplicates, enum_value, text
 from .codes import RETRYABLE_RUN_FAILURES, RunFailureCode
-from .constants import MAX_MODULES, MAX_PLANNING_ATTEMPTS, MAX_SPEC_CONSTRAINTS
+from .constants import MAX_MODULES, MAX_PLANNING_ATTEMPTS, MAX_SPEC_CONSTRAINTS, MAX_TASKS
 from .modules import ModuleContract, check_module_links
 from .tasks import TaskProposal
 from .validation import ValidationReport
@@ -22,10 +22,20 @@ class Granularity(StrEnum):
 
 
 class PlanningScope(StrEnum):
-    """规划范围：FULL 一次生成全部任务；OUTLINE 只生成模块级草案。"""
+    """规划范围：全量、模块草案、模块细化与单任务子树细化。
+
+    `MODULE_REFINE` 只展开一个模块；`TASK_REFINE` 复用同一合并机制，
+    把范围换成选中任务的子树。其余模块与未涉及的任务保持不变。
+    """
 
     FULL = "FULL"
     OUTLINE = "OUTLINE"
+    MODULE_REFINE = "MODULE_REFINE"
+    TASK_REFINE = "TASK_REFINE"
+
+    @property
+    def is_refine(self) -> bool:
+        return self in (PlanningScope.MODULE_REFINE, PlanningScope.TASK_REFINE)
 
 
 class PlanningMode(StrEnum):
@@ -130,16 +140,53 @@ class RunError(StrictModel):
         return self
 
 
+class RefineDiff(StrictModel):
+    """细化结果相对提交草稿的三组任务 id；客户端据此逐项采纳。
+
+    只记录 id，不复制任务正文：完整合并结果仍在 `PlanRevision`/`proposal` 里，
+    避免同一份任务在两个字段中漂移。
+    """
+
+    added_task_ids: Annotated[list[Identifier], Field(max_length=MAX_TASKS)]
+    removed_task_ids: Annotated[list[Identifier], Field(max_length=MAX_TASKS)]
+    changed_task_ids: Annotated[list[Identifier], Field(max_length=MAX_TASKS)]
+
+
+class RefineInfo(StrictModel):
+    """一次细化运行的来源与差异；仅细化 scope 携带。"""
+
+    scope: enum_value(PlanningScope)
+    module_id: Identifier | None = None
+    task_id: Identifier | None = None
+    base_hash: text(1, 64)
+    diff: RefineDiff
+
+    @model_validator(mode="after")
+    def _target_matches_scope(self) -> RefineInfo:
+        if self.scope is PlanningScope.MODULE_REFINE:
+            if self.module_id is None or self.task_id is not None:
+                raise ValueError("MODULE_REFINE 必须且只能指定 module_id")
+        elif self.scope is PlanningScope.TASK_REFINE:
+            if self.task_id is None or self.module_id is not None:
+                raise ValueError("TASK_REFINE 必须且只能指定 task_id")
+        else:
+            raise ValueError("RefineInfo 的 scope 必须是 MODULE_REFINE 或 TASK_REFINE")
+        return self
+
+
 class PlanningRun(StrictModel):
     """单次规划请求。SUCCEEDED 只表示候选通过结构/图校验，不代表已保存或已执行。
 
-    OUTLINE 运行额外携带模块草案；模块与粗任务必须一一对应，且产出与交付物一致。
+    OUTLINE 运行携带模块草案；模块与粗任务必须一一对应，且产出与交付物一致。
+    细化运行携带合并后的完整任务与模块契约，`refine.diff` 标明相对提交草稿的变化。
     """
 
     id: Uuid
     spec_revision_id: Uuid
     mode: enum_value(PlanningMode)
     scope: enum_value(PlanningScope) = PlanningScope.FULL
+    module_id: Identifier | None = None
+    task_id: Identifier | None = None
     status: enum_value(PlanningStatus)
     config_snapshot: PlanningConfig
     attempt_count: Annotated[int, Field(ge=0, le=MAX_PLANNING_ATTEMPTS)]
@@ -148,6 +195,7 @@ class PlanningRun(StrictModel):
     error: RunError | None = None
     proposal: TaskProposal | None = None
     modules: Annotated[list[ModuleContract], Field(max_length=MAX_MODULES)] | None = None
+    refine: RefineInfo | None = None
     validation_report: ValidationReport | None = None
     created_at: UtcTimestamp
     started_at: UtcTimestamp | None = None
@@ -176,6 +224,8 @@ class PlanningRun(StrictModel):
         if self.status in (PlanningStatus.QUEUED, PlanningStatus.RUNNING) and self.finished_at is not None:
             raise ValueError("未终结的运行不能有 finished_at")
         if self.scope is PlanningScope.OUTLINE:
+            if self.refine is not None or self.module_id is not None or self.task_id is not None:
+                raise ValueError("OUTLINE 规划不携带细化信息")
             if self.status is PlanningStatus.SUCCEEDED:
                 if not self.modules:
                     raise ValueError("OUTLINE 成功必须包含模块草案")
@@ -183,8 +233,27 @@ class PlanningRun(StrictModel):
                 problems = check_module_links(self.modules, self.proposal.tasks, require_all_tasks=True)
                 if problems:
                     raise ValueError("模块草案与任务不一致：" + "；".join(problems))
-        elif self.modules is not None:
-            raise ValueError("FULL 规划不携带模块草案")
+        elif self.scope.is_refine:
+            if self.status is PlanningStatus.SUCCEEDED:
+                if not self.modules:
+                    raise ValueError("细化成功必须包含完整模块契约")
+                if self.refine is None:
+                    raise ValueError("细化成功必须包含 refine 差异")
+                if self.refine.scope is not self.scope:
+                    raise ValueError("refine.scope 必须与运行 scope 一致")
+                if (self.refine.module_id, self.refine.task_id) != (self.module_id, self.task_id):
+                    raise ValueError("refine 目标与运行目标不一致")
+                assert self.proposal is not None
+                problems = check_module_links(self.modules, self.proposal.tasks)
+                if problems:
+                    raise ValueError("细化结果与模块不一致：" + "；".join(problems))
+            elif self.refine is not None:
+                raise ValueError("未成功的细化运行不携带 refine 差异")
+        else:
+            if self.modules is not None:
+                raise ValueError("FULL 规划不携带模块草案")
+            if self.refine is not None or self.module_id is not None or self.task_id is not None:
+                raise ValueError("FULL 规划不携带细化信息")
         return self
 
 
@@ -202,6 +271,8 @@ __all__ = [
     "PlanningRun",
     "PlanningRunCreated",
     "PlanningStatus",
+    "RefineDiff",
+    "RefineInfo",
     "RunError",
     "StageEdge",
     "TokenUsage",

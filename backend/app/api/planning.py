@@ -11,6 +11,7 @@ from flowstudio_contracts.api import (
     PlanningRunTasksResponse,
 )
 from flowstudio_contracts.planning import PlanningRun, PlanningRunCreated
+from flowstudio_pm.refine import RefineBase
 
 from ..errors import queue_full, result_not_ready, validation_failed
 from ..persistence import repos
@@ -52,6 +53,17 @@ def create_planning_run(
     if not request.app.state.queue.has_capacity():
         raise queue_full()
 
+    base = None
+    if payload.scope.is_refine:
+        base = RefineBase(
+            modules=list(payload.base_modules or []),
+            tasks=list(payload.base_tasks or []),
+            locked_task_ids=list(payload.locked_task_ids or []),
+            module_id=payload.module_id,
+            task_id=payload.task_id,
+            instructions=payload.instructions,
+        )
+
     run = repos.create_planning_run(
         session,
         str(spec_revision.id),
@@ -59,6 +71,10 @@ def create_planning_run(
         config,
         payload.fixture_id,
         scope=payload.scope,
+        module_id=payload.module_id,
+        task_id=payload.task_id,
+        base=base.to_payload() if base is not None else None,
+        base_hash=base.base_hash if base is not None else None,
     )
     body = PlanningRunCreated(
         id=run.id,

@@ -14,8 +14,13 @@ from flowstudio_contracts import (
     SpecRevision,
 )
 from flowstudio_contracts.constants import MAX_OUTPUT_TOKENS, TOKEN_RESERVE_PER_RUN
-from flowstudio_pm.planner import GraphFailure, generate_validated_proposal
+from flowstudio_pm.planner import (
+    GraphFailure,
+    generate_proposal,
+    generate_validated_proposal,
+)
 from flowstudio_pm.providers.deepseek import DeepSeekProvider
+from flowstudio_pm.refine import RefineBase
 from flowstudio_pm.types import ModelLimits
 
 from .base import AttemptRecord, PlanningOutcome
@@ -43,16 +48,21 @@ class DefaultPlanningEngine:
         config: PlanningConfig,
         fixture_id: str | None,
         run_id: str,
+        base: RefineBase | None = None,
     ) -> PlanningOutcome:
         if mode is PlanningMode.TEST:
             return self.fixture_engine.plan(
                 mode=mode, scope=scope, spec_revision=spec_revision, config=config,
-                fixture_id=fixture_id, run_id=run_id,
+                fixture_id=fixture_id, run_id=run_id, base=base,
             )
-        return asyncio.run(self._plan_real(spec_revision, config, scope))
+        return asyncio.run(self._plan_real(spec_revision, config, scope, base))
 
     async def _plan_real(
-        self, spec_revision: SpecRevision, config: PlanningConfig, scope: PlanningScope
+        self,
+        spec_revision: SpecRevision,
+        config: PlanningConfig,
+        scope: PlanningScope,
+        base: RefineBase | None,
     ) -> PlanningOutcome:
         if not self._api_key:
             return PlanningOutcome(error=RunError(
@@ -69,8 +79,10 @@ class DefaultPlanningEngine:
             ))
 
         async with provider:
-            result = await generate_validated_proposal(
-                spec_revision, config, PlanningMode.REAL, provider, scope=scope
+            # 细化只校验结构，合并后的全局图校验由应用层负责。
+            generate = generate_proposal if scope.is_refine else generate_validated_proposal
+            result = await generate(
+                spec_revision, config, PlanningMode.REAL, provider, scope=scope, base=base
             )
 
         proposal, modules, error = result.proposal, result.modules, result.error
