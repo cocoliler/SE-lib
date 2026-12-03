@@ -20,6 +20,8 @@ export type CanvasNote = {
   color?: string | null;
 };
 
+export type ChangeType = "added" | "removed" | "modified";
+
 export type Coverage = {
   covered_ids: string[];
   uncovered_ids: string[];
@@ -34,6 +36,16 @@ export type CreatePlanningRunRequest = {
 
 export type CreateProjectRequest = {
   name: string;
+};
+
+export type CriticalPathReport = {
+  valid: boolean;
+  schedules: TaskSchedule[];
+  critical_path: string[];
+  project_duration_hours: number;
+  assumed_duration_count: number;
+  role_loads: RoleLoad[];
+  bottleneck_task_ids: string[];
 };
 
 export type Deliverable = {
@@ -56,6 +68,13 @@ export type DesignSpecContent = {
   confirmed_assumptions: string[];
 };
 
+export type EdgeDelta = {
+  added: TaskEdge[];
+  removed: TaskEdge[];
+};
+
+export type EffortSource = "declared" | "assumed";
+
 export type ErrorCode = "VALIDATION_FAILED" | "NOT_FOUND" | "REVISION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "PAYLOAD_TOO_LARGE" | "QUEUE_FULL" | "STORAGE_BUSY" | "RESULT_NOT_READY" | "ORIGIN_FORBIDDEN";
 
 export type ErrorEnvelope = {
@@ -68,6 +87,23 @@ export type EstimatedEffort = {
   basis: string;
   is_estimate: true;
 };
+
+export type ExecutabilityReport = {
+  feasible: boolean;
+  risks: ExecutabilityRisk[];
+  role_load_threshold_hours: number;
+  duration_threshold_hours: number;
+  max_parallel_width: number;
+};
+
+export type ExecutabilityRisk = {
+  kind: ExecutabilityRiskKind;
+  severity: RiskSeverity;
+  message: string;
+  task_ids: string[];
+};
+
+export type ExecutabilityRiskKind = "INVALID_GRAPH" | "ROLE_OVERLOAD" | "CRITICAL_PATH_LONG" | "WIDE_PARALLEL_BATCH" | "UNESTIMATED_CRITICAL_TASK" | "CRITICAL_ASSUMPTION_ON_PATH";
 
 export type ExecutionStage = {
   stage_id: string;
@@ -83,6 +119,25 @@ export type ExportBundle = {
 };
 
 export type Granularity = "coarse" | "standard" | "fine";
+
+export type ImpactAnalysis = {
+  direct_task_ids: string[];
+  downstream_task_ids: string[];
+  unaffected_task_ids: string[];
+  impacted_tasks: ImpactedTask[];
+  uncovered_added_requirement_ids: string[];
+  orphan_task_ids: string[];
+};
+
+export type ImpactReason = "added_requirement" | "modified_requirement" | "removed_requirement" | "downstream";
+
+export type ImpactedTask = {
+  task_id: string;
+  reason: ImpactReason;
+  requirement_ids: string[];
+  direct: boolean;
+  via_task_id: string | null;
+};
 
 export type Issue = {
   code: IssueCode;
@@ -121,6 +176,21 @@ export type OrchestrationRequest = {
 
 export type OriginMode = "REAL" | "TEST" | "NONE";
 
+export type PlanAnalysisRequest = {
+  tasks: Task[];
+  default_task_hours?: number;
+  role_capacity_hours?: number;
+  duration_threshold_hours?: number;
+  max_parallel_width?: number;
+};
+
+export type PlanAnalysisResponse = {
+  critical_path: CriticalPathReport;
+  redundancy: RedundancyReport;
+  executability: ExecutabilityReport;
+  issues: Issue[];
+};
+
 export type PlanDerivation = {
   input_hash: string;
   edges: TaskEdge[];
@@ -128,6 +198,29 @@ export type PlanDerivation = {
   parallel_batches: string[][];
   ordered_task_ids: string[];
   validation_report: ValidationReport;
+};
+
+export type PlanDiff = {
+  base_label?: string | null;
+  target_label?: string | null;
+  added_task_ids: string[];
+  removed_task_ids: string[];
+  modified_task_ids: string[];
+  task_deltas: TaskDelta[];
+  edge_delta: EdgeDelta;
+  base_valid: boolean;
+  target_valid: boolean;
+  duration_before_hours: number | null;
+  duration_after_hours: number | null;
+  summary: string;
+};
+
+export type PlanDiffRequest = {
+  base_tasks: Task[];
+  target_tasks: Task[];
+  base_label?: string | null;
+  target_label?: string | null;
+  default_task_hours?: number;
 };
 
 export type PlanRevision = {
@@ -236,6 +329,21 @@ export type ProjectPage = {
   next_cursor: string | null;
 };
 
+export type RedundancyReport = {
+  total_edges: number;
+  redundant_edge_count: number;
+  redundant_edges: RedundantDependency[];
+  truncated: boolean;
+  optimized_edge_count: number;
+};
+
+export type RedundantDependency = {
+  source: string;
+  target: string;
+  reachable_via: string;
+  path: string[];
+};
+
 export type Requirement = {
   id: string;
   kind: RequirementKind;
@@ -244,9 +352,24 @@ export type Requirement = {
   acceptance_criteria: string[];
 };
 
+export type RequirementChange = {
+  requirement_id: string;
+  change_type: ChangeType;
+  changed_fields: string[];
+};
+
 export type RequirementKind = "functional" | "nonfunctional";
 
 export type RequirementPriority = "must" | "should" | "could";
+
+export type RiskSeverity = "high" | "medium" | "low";
+
+export type RoleLoad = {
+  role: string;
+  task_count: number;
+  total_hours: number;
+  critical_hours: number;
+};
 
 export type RunError = {
   code: RunFailureCode;
@@ -284,6 +407,30 @@ export type SavePlanRevisionRequest = {
   parent_revision_id?: string | null;
 };
 
+export type SpecChangeRequest = {
+  base_revision_id: string;
+  target_revision_id: string;
+  tasks: Task[];
+  policy?: PlanningPolicy | null;
+};
+
+export type SpecChangeResponse = {
+  diff: SpecDiff;
+  impact: ImpactAnalysis;
+  preview: PlanDerivation;
+};
+
+export type SpecDiff = {
+  base_revision_id: string;
+  target_revision_id: string;
+  product_fields: string[];
+  requirement_changes: RequirementChange[];
+  added_requirement_ids: string[];
+  removed_requirement_ids: string[];
+  modified_requirement_ids: string[];
+  unchanged_requirement_ids: string[];
+};
+
 export type SpecInput = {
   kind: "spec";
   requirement_id: string;
@@ -317,6 +464,44 @@ export type StageEdge = {
   to: string;
 };
 
+export type StageGate = {
+  stage_id: string;
+  state: StageGateState;
+  total_tasks: number;
+  completed_tasks: number;
+  completion_ratio: number;
+  blocking_task_ids: string[];
+};
+
+export type StageGatePolicy = {
+  schema_version: "1.0";
+  rules_version: "1.0";
+  stage_order: string[];
+  rules: StageRoleRule[];
+  min_completion_ratio?: number;
+};
+
+export type StageGateReport = {
+  stages: StageGate[];
+  active_stage_id?: string | null;
+  all_stages_passed: boolean;
+  issues: Issue[];
+};
+
+export type StageGateRequest = {
+  tasks: Task[];
+  completed_task_ids: string[];
+  policy: StageGatePolicy;
+};
+
+export type StageGateState = "not_started" | "active" | "completed" | "blocked";
+
+export type StageRoleRule = {
+  stage_id: string;
+  allowed_roles?: string[] | null;
+  required_roles?: string[];
+};
+
 export type Task = {
   task_id: string;
   name: string;
@@ -341,6 +526,14 @@ export type TaskAssumption = {
   impact: AssumptionImpact;
 };
 
+export type TaskChangeKind = "added" | "removed" | "modified";
+
+export type TaskDelta = {
+  task_id: string;
+  kind: TaskChangeKind;
+  changed_fields: string[];
+};
+
 export type TaskEdge = {
   source: string;
   target: string;
@@ -358,6 +551,18 @@ export type TaskProposal = {
   schema_version: "1.0";
   tasks: Task[];
   blocking_questions: string[];
+};
+
+export type TaskSchedule = {
+  task_id: string;
+  duration_hours: number;
+  effort_source: EffortSource;
+  earliest_start: number;
+  earliest_finish: number;
+  latest_start: number;
+  latest_finish: number;
+  total_float: number;
+  is_critical: boolean;
 };
 
 export type TokenUsage = {

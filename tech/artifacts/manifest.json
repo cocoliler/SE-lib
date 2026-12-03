@@ -1,6 +1,6 @@
 {
   "files": {
-    "frontend/src/api/generated/contracts.ts": "8b303cf8df5953c13a2b8ae974e3713ae4daa2132acceb2fdd1c22ce9fcfc974",
+    "frontend/src/api/generated/contracts.ts": "7c93862b556fbdcba516d19b08cec5ae11a6767f592fa63ef236d71b5297d908",
     "tech/artifacts/examples/design-spec.json": "a1751d3d408ff32ec4cba1fb987b608ff85ffb5d22b872103921ef92e1f261e3",
     "tech/artifacts/examples/error-envelope.json": "2fe3ea52321f10684e59528984357287d759b450fdd8d281821bd77d5c54c45a",
     "tech/artifacts/examples/layout.json": "c7cd636ee3d8dfe43c5454d52e72a29bc97f10bd4da5826ab48dde165e50c3c3",
@@ -10,7 +10,7 @@
     "tech/artifacts/examples/planning-run-succeeded.json": "3dac5d38320eb874244e10e5a404ed8c799a718709ea87e8c1f664cfb618faaf",
     "tech/artifacts/examples/task-proposal-blocked.json": "ecbc59db7bfb29014c23e7531f3525f9b27135cd63438731839a813baafbede4",
     "tech/artifacts/examples/task-proposal.json": "8dcc0337c87abacf45d32d4e654930c0f71ea5d1df12666697feff740a04cf34",
-    "tech/artifacts/openapi.json": "9da1789860801f15b9ca95a6ea6bfc4d31d8aea248b5c3f24d9183141793817c",
+    "tech/artifacts/openapi.json": "5a3b2e29fb1094da30186ab6a1721533de7863d6fdda4ab05c3d9603330504ca",
     "tech/artifacts/schema/design-spec.schema.json": "0c7a31eac188fc7c5aa2b7c29e98627d15e421da9486128404a3d7fbb3020721",
     "tech/artifacts/schema/error-envelope.schema.json": "a292453362b10ed9319ea724901142d944b39ef0ed1a3fb451130d522fb1b3a5",
     "tech/artifacts/schema/export-bundle.schema.json": "921977dc5acfab9521478c2ca4ca41f354cacff90b5ec246e3bbcd3d65ce4f42",

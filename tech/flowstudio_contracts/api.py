@@ -12,9 +12,18 @@ from typing import Annotated
 from pydantic import Field, model_validator
 
 from .base import BodyText, Identifier, StrictModel, Uuid, enum_value, text
+from .change import SpecChangeRequest, SpecChangeResponse
 from .codes import ErrorCode
-from .constants import API_PREFIX, MAX_PLAN_REVISION_NAME, PAGE_SIZE_MAX
+from .constants import (
+    API_PREFIX,
+    MAX_ANALYSIS_ISSUES,
+    MAX_ANALYSIS_TASKS,
+    MAX_PLAN_REVISION_NAME,
+    PAGE_SIZE_MAX,
+)
+from .governance import ExecutabilityReport, StageGateReport, StageGateRequest
 from .planning import PlanningConfig, PlanningMode, PlanningPolicy, PlanningRun, PlanningRunCreated
+from .scheduling import CriticalPathReport, PlanDiff, RedundancyReport
 from .spec import DesignSpecContent
 from .tasks import Task
 from .validation import Issue, ValidationReport
@@ -70,6 +79,35 @@ class OrchestrationRequest(StrictModel):
 
 class WorkflowValidationRequest(OrchestrationRequest):
     """与编排请求同形状：复用同一 build，不复制规则。"""
+
+
+class PlanAnalysisRequest(StrictModel):
+    """计划分析入参；阈值随请求给出，便于前端解释判定口径。"""
+
+    tasks: Annotated[list[Task], Field(min_length=1, max_length=MAX_ANALYSIS_TASKS)]
+    default_task_hours: Annotated[float, Field(gt=0)] = 4.0
+    role_capacity_hours: Annotated[float, Field(gt=0)] = 40.0
+    duration_threshold_hours: Annotated[float, Field(gt=0)] = 80.0
+    max_parallel_width: Annotated[int, Field(gt=0)] = 5
+
+
+class PlanAnalysisResponse(StrictModel):
+    """关键路径 + 冗余依赖 + 可执行性；issues 为空才代表图可信。"""
+
+    critical_path: CriticalPathReport
+    redundancy: RedundancyReport
+    executability: ExecutabilityReport
+    issues: Annotated[list[Issue], Field(max_length=MAX_ANALYSIS_ISSUES)]
+
+
+class PlanDiffRequest(StrictModel):
+    """两个计划版本的对比入参；label 只用于展示，不参与计算。"""
+
+    base_tasks: Annotated[list[Task], Field(min_length=1, max_length=MAX_ANALYSIS_TASKS)]
+    target_tasks: Annotated[list[Task], Field(min_length=1, max_length=MAX_ANALYSIS_TASKS)]
+    base_label: text(0, 200) | None = None
+    target_label: text(0, 200) | None = None
+    default_task_hours: Annotated[float, Field(gt=0)] = 4.0
 
 
 class SavePlanRequest(StrictModel):
@@ -170,6 +208,9 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("post", "/spec-validations", "validateSpec", "结构与确定性问题检查，不调用模型", 200,
               ValidationReport, SpecValidationRequest,
               error_codes=(ErrorCode.VALIDATION_FAILED,), tags=("specs",)),
+    Operation("post", "/spec-changes", "analyzeSpecChange", "比较规格版本并报告任务影响范围", 200,
+              SpecChangeResponse, SpecChangeRequest,
+              error_codes=(ErrorCode.VALIDATION_FAILED, ErrorCode.NOT_FOUND), tags=("changes",)),
     Operation("post", "/planning-runs", "createPlanningRun", "入队一次规划请求", 202, PlanningRunCreated,
               CreatePlanningRunRequest,
               error_codes=(ErrorCode.VALIDATION_FAILED, ErrorCode.QUEUE_FULL), tags=("planning",)),
@@ -184,6 +225,15 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("post", "/workflow-validations", "validateWorkflow", "仅返回校验报告", 200, ValidationReport,
               WorkflowValidationRequest,
               error_codes=(ErrorCode.VALIDATION_FAILED, ErrorCode.NOT_FOUND), tags=("orchestration",)),
+    Operation("post", "/plan-analyses", "analyzePlan", "关键路径、工期、冗余依赖与可执行性分析", 200,
+              PlanAnalysisResponse, PlanAnalysisRequest,
+              error_codes=(ErrorCode.VALIDATION_FAILED,), tags=("analysis",)),
+    Operation("post", "/plan-diffs", "diffPlans", "对比两个计划版本的任务与依赖变化", 200,
+              PlanDiff, PlanDiffRequest,
+              error_codes=(ErrorCode.VALIDATION_FAILED,), tags=("analysis",)),
+    Operation("post", "/stage-gates", "evaluateStageGates", "按完成状态判定阶段准入与退出", 200,
+              StageGateReport, StageGateRequest,
+              error_codes=(ErrorCode.VALIDATION_FAILED,), tags=("governance",)),
     Operation("post", "/projects/{project_id}/plans", "createPlan", "保存首个计划版本", 201, SavePlanResponse,
               SavePlanRequest,
               error_codes=(ErrorCode.VALIDATION_FAILED, ErrorCode.NOT_FOUND), tags=("plans",)),
@@ -225,6 +275,9 @@ __all__ = [
     "PAGE_PARAMETERS",
     "PAGE_SIZE_MAX",
     "OPERATIONS",
+    "PlanAnalysisRequest",
+    "PlanAnalysisResponse",
+    "PlanDiffRequest",
     "PlanningRunTasksResponse",
     "PlanRevisionSummaryPage",
     "ProjectPage",

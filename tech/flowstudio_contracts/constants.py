@@ -28,6 +28,12 @@ MAX_CONFIRMED_ASSUMPTIONS: Final[int] = 30
 # 计划与图规模
 MAX_TASKS: Final[int] = 100
 MAX_EDGES: Final[int] = 1000
+#: 只读分析的规模上限：分析不落库，放宽到千级用于容量验证；
+#: 保存计划仍然受 MAX_TASKS 约束，两者刻意分开。
+MAX_ANALYSIS_TASKS: Final[int] = 1000
+#: 只读分析的缺陷/风险条数上限。MAX_ISSUE_REFS(200) 是按百级保存计划定的，
+#: 千级任务下一个角色就能带上千个任务，沿用会让接口因契约越界直接 500。
+MAX_ANALYSIS_ISSUES: Final[int] = 2000
 MAX_TASK_DEPENDENCIES: Final[int] = 99
 MAX_TASK_DELIVERABLES: Final[int] = 30
 MAX_TASK_INPUTS: Final[int] = 200

@@ -93,6 +93,15 @@
         "title": "CanvasNote",
         "type": "object"
       },
+      "ChangeType": {
+        "enum": [
+          "added",
+          "removed",
+          "modified"
+        ],
+        "title": "ChangeType",
+        "type": "string"
+      },
       "Coverage": {
         "additionalProperties": false,
         "properties": {
@@ -178,6 +187,75 @@
           "name"
         ],
         "title": "CreateProjectRequest",
+        "type": "object"
+      },
+      "CriticalPathReport": {
+        "additionalProperties": false,
+        "description": "关键路径分析结果；valid=false 表示图有环，其余字段为空。",
+        "properties": {
+          "assumed_duration_count": {
+            "minimum": 0,
+            "title": "Assumed Duration Count",
+            "type": "integer"
+          },
+          "bottleneck_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Bottleneck Task Ids",
+            "type": "array"
+          },
+          "critical_path": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Critical Path",
+            "type": "array"
+          },
+          "project_duration_hours": {
+            "minimum": 0,
+            "title": "Project Duration Hours",
+            "type": "number"
+          },
+          "role_loads": {
+            "items": {
+              "$ref": "#/components/schemas/RoleLoad"
+            },
+            "maxItems": 1000,
+            "title": "Role Loads",
+            "type": "array"
+          },
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/TaskSchedule"
+            },
+            "maxItems": 1000,
+            "title": "Schedules",
+            "type": "array"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "schedules",
+          "critical_path",
+          "project_duration_hours",
+          "assumed_duration_count",
+          "role_loads",
+          "bottleneck_task_ids"
+        ],
+        "title": "CriticalPathReport",
         "type": "object"
       },
       "Deliverable": {
@@ -333,6 +411,43 @@
         "title": "DesignSpecContent",
         "type": "object"
       },
+      "EdgeDelta": {
+        "additionalProperties": false,
+        "description": "依赖边集合的增删；顺序稳定，便于前端直接 diff。",
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/TaskEdge"
+            },
+            "maxItems": 1000,
+            "title": "Added",
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/TaskEdge"
+            },
+            "maxItems": 1000,
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "removed"
+        ],
+        "title": "EdgeDelta",
+        "type": "object"
+      },
+      "EffortSource": {
+        "description": "工期来源：declared 是任务自报，assumed 是规则推导。",
+        "enum": [
+          "declared",
+          "assumed"
+        ],
+        "title": "EffortSource",
+        "type": "string"
+      },
       "ErrorCode": {
         "description": "错误响应体 {error:{code,...}} 的 code。",
         "enum": [
@@ -396,6 +511,97 @@
         ],
         "title": "EstimatedEffort",
         "type": "object"
+      },
+      "ExecutabilityReport": {
+        "additionalProperties": false,
+        "description": "可执行性评估；阈值随报告返回，便于前端解释判定口径。",
+        "properties": {
+          "duration_threshold_hours": {
+            "exclusiveMinimum": 0,
+            "title": "Duration Threshold Hours",
+            "type": "number"
+          },
+          "feasible": {
+            "title": "Feasible",
+            "type": "boolean"
+          },
+          "max_parallel_width": {
+            "exclusiveMinimum": 0,
+            "title": "Max Parallel Width",
+            "type": "integer"
+          },
+          "risks": {
+            "items": {
+              "$ref": "#/components/schemas/ExecutabilityRisk"
+            },
+            "maxItems": 2000,
+            "title": "Risks",
+            "type": "array"
+          },
+          "role_load_threshold_hours": {
+            "exclusiveMinimum": 0,
+            "title": "Role Load Threshold Hours",
+            "type": "number"
+          }
+        },
+        "required": [
+          "feasible",
+          "risks",
+          "role_load_threshold_hours",
+          "duration_threshold_hours",
+          "max_parallel_width"
+        ],
+        "title": "ExecutabilityReport",
+        "type": "object"
+      },
+      "ExecutabilityRisk": {
+        "additionalProperties": false,
+        "description": "一条可执行性风险；severity=high 会让 feasible 变为 false。\n\ntask_ids 上限按分析规模放宽：角色超载这类风险天然会带上该角色的全部任务。",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ExecutabilityRiskKind"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/RiskSeverity"
+          },
+          "task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Task Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "severity",
+          "message",
+          "task_ids"
+        ],
+        "title": "ExecutabilityRisk",
+        "type": "object"
+      },
+      "ExecutabilityRiskKind": {
+        "enum": [
+          "INVALID_GRAPH",
+          "ROLE_OVERLOAD",
+          "CRITICAL_PATH_LONG",
+          "WIDE_PARALLEL_BATCH",
+          "UNESTIMATED_CRITICAL_TASK",
+          "CRITICAL_ASSUMPTION_ON_PATH"
+        ],
+        "title": "ExecutabilityRiskKind",
+        "type": "string"
       },
       "ExecutionStage": {
         "additionalProperties": false,
@@ -482,6 +688,149 @@
         ],
         "title": "Granularity",
         "type": "string"
+      },
+      "ImpactAnalysis": {
+        "additionalProperties": false,
+        "description": "一次变更对现有任务图的影响；不改写任务，只报告范围。",
+        "properties": {
+          "direct_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Direct Task Ids",
+            "type": "array"
+          },
+          "downstream_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Downstream Task Ids",
+            "type": "array"
+          },
+          "impacted_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/ImpactedTask"
+            },
+            "maxItems": 100,
+            "title": "Impacted Tasks",
+            "type": "array"
+          },
+          "orphan_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Orphan Task Ids",
+            "type": "array"
+          },
+          "unaffected_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Unaffected Task Ids",
+            "type": "array"
+          },
+          "uncovered_added_requirement_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Uncovered Added Requirement Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "direct_task_ids",
+          "downstream_task_ids",
+          "unaffected_task_ids",
+          "impacted_tasks",
+          "uncovered_added_requirement_ids",
+          "orphan_task_ids"
+        ],
+        "title": "ImpactAnalysis",
+        "type": "object"
+      },
+      "ImpactReason": {
+        "enum": [
+          "added_requirement",
+          "modified_requirement",
+          "removed_requirement",
+          "downstream"
+        ],
+        "title": "ImpactReason",
+        "type": "string"
+      },
+      "ImpactedTask": {
+        "additionalProperties": false,
+        "description": "受变更影响的任务；direct=false 表示由依赖关系向下游传播。",
+        "properties": {
+          "direct": {
+            "title": "Direct",
+            "type": "boolean"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ImpactReason"
+          },
+          "requirement_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Requirement Ids",
+            "type": "array"
+          },
+          "task_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "via_task_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via Task Id"
+          }
+        },
+        "required": [
+          "task_id",
+          "reason",
+          "requirement_ids",
+          "direct",
+          "via_task_id"
+        ],
+        "title": "ImpactedTask",
+        "type": "object"
       },
       "Issue": {
         "additionalProperties": false,
@@ -714,6 +1063,81 @@
         "title": "OriginMode",
         "type": "string"
       },
+      "PlanAnalysisRequest": {
+        "additionalProperties": false,
+        "description": "计划分析入参；阈值随请求给出，便于前端解释判定口径。",
+        "properties": {
+          "default_task_hours": {
+            "default": 4.0,
+            "exclusiveMinimum": 0,
+            "title": "Default Task Hours",
+            "type": "number"
+          },
+          "duration_threshold_hours": {
+            "default": 80.0,
+            "exclusiveMinimum": 0,
+            "title": "Duration Threshold Hours",
+            "type": "number"
+          },
+          "max_parallel_width": {
+            "default": 5,
+            "exclusiveMinimum": 0,
+            "title": "Max Parallel Width",
+            "type": "integer"
+          },
+          "role_capacity_hours": {
+            "default": 40.0,
+            "exclusiveMinimum": 0,
+            "title": "Role Capacity Hours",
+            "type": "number"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "title": "PlanAnalysisRequest",
+        "type": "object"
+      },
+      "PlanAnalysisResponse": {
+        "additionalProperties": false,
+        "description": "关键路径 + 冗余依赖 + 可执行性；issues 为空才代表图可信。",
+        "properties": {
+          "critical_path": {
+            "$ref": "#/components/schemas/CriticalPathReport"
+          },
+          "executability": {
+            "$ref": "#/components/schemas/ExecutabilityReport"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "maxItems": 2000,
+            "title": "Issues",
+            "type": "array"
+          },
+          "redundancy": {
+            "$ref": "#/components/schemas/RedundancyReport"
+          }
+        },
+        "required": [
+          "critical_path",
+          "redundancy",
+          "executability",
+          "issues"
+        ],
+        "title": "PlanAnalysisResponse",
+        "type": "object"
+      },
       "PlanDerivation": {
         "additionalProperties": false,
         "description": "编排器纯函数输出；客户端投影只消费这些派生字段。",
@@ -777,6 +1201,200 @@
           "validation_report"
         ],
         "title": "PlanDerivation",
+        "type": "object"
+      },
+      "PlanDiff": {
+        "additionalProperties": false,
+        "description": "两个计划版本的差异摘要；duration_* 由各自 CPM 计算，非工时求和。\n\n任一版本有环时对应对期为 None 且 *_valid=false：没有关键路径就没有工期，\n给 0 会被前端读成\"这个版本不用花时间\"。",
+        "properties": {
+          "added_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Added Task Ids",
+            "type": "array"
+          },
+          "base_label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Base Label"
+          },
+          "base_valid": {
+            "title": "Base Valid",
+            "type": "boolean"
+          },
+          "duration_after_hours": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration After Hours"
+          },
+          "duration_before_hours": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Before Hours"
+          },
+          "edge_delta": {
+            "$ref": "#/components/schemas/EdgeDelta"
+          },
+          "modified_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Modified Task Ids",
+            "type": "array"
+          },
+          "removed_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Removed Task Ids",
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
+          },
+          "target_label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Label"
+          },
+          "target_valid": {
+            "title": "Target Valid",
+            "type": "boolean"
+          },
+          "task_deltas": {
+            "items": {
+              "$ref": "#/components/schemas/TaskDelta"
+            },
+            "maxItems": 1000,
+            "title": "Task Deltas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added_task_ids",
+          "removed_task_ids",
+          "modified_task_ids",
+          "task_deltas",
+          "edge_delta",
+          "base_valid",
+          "target_valid",
+          "duration_before_hours",
+          "duration_after_hours",
+          "summary"
+        ],
+        "title": "PlanDiff",
+        "type": "object"
+      },
+      "PlanDiffRequest": {
+        "additionalProperties": false,
+        "description": "两个计划版本的对比入参；label 只用于展示，不参与计算。",
+        "properties": {
+          "base_label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Base Label"
+          },
+          "base_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Base Tasks",
+            "type": "array"
+          },
+          "default_task_hours": {
+            "default": 4.0,
+            "exclusiveMinimum": 0,
+            "title": "Default Task Hours",
+            "type": "number"
+          },
+          "target_label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Label"
+          },
+          "target_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Target Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "base_tasks",
+          "target_tasks"
+        ],
+        "title": "PlanDiffRequest",
         "type": "object"
       },
       "PlanRevision": {
@@ -1495,6 +2113,95 @@
         "title": "ProjectPage",
         "type": "object"
       },
+      "RedundancyReport": {
+        "additionalProperties": false,
+        "description": "冗余依赖检测结果。\n\noptimized_edge_count 按真实冗余总数计算；明细列表超过 MAX_ANALYSIS_TASKS 时\n截断并置 truncated=true，真实总数看 redundant_edge_count，不让截断被误读成\"只有这些\"。",
+        "properties": {
+          "optimized_edge_count": {
+            "minimum": 0,
+            "title": "Optimized Edge Count",
+            "type": "integer"
+          },
+          "redundant_edge_count": {
+            "minimum": 0,
+            "title": "Redundant Edge Count",
+            "type": "integer"
+          },
+          "redundant_edges": {
+            "items": {
+              "$ref": "#/components/schemas/RedundantDependency"
+            },
+            "maxItems": 1000,
+            "title": "Redundant Edges",
+            "type": "array"
+          },
+          "total_edges": {
+            "minimum": 0,
+            "title": "Total Edges",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "total_edges",
+          "redundant_edge_count",
+          "redundant_edges",
+          "truncated",
+          "optimized_edge_count"
+        ],
+        "title": "RedundancyReport",
+        "type": "object"
+      },
+      "RedundantDependency": {
+        "additionalProperties": false,
+        "description": "冗余边：source→target 可经由 reachable_via 绕行，path 是替代路径。",
+        "properties": {
+          "path": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 3,
+            "title": "Path",
+            "type": "array"
+          },
+          "reachable_via": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Reachable Via",
+            "type": "string"
+          },
+          "source": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "reachable_via",
+          "path"
+        ],
+        "title": "RedundantDependency",
+        "type": "object"
+      },
       "Requirement": {
         "additionalProperties": false,
         "description": "单条需求；同一 SpecRevision 内 id 唯一，正文可改而 id 不变。",
@@ -1540,6 +2247,40 @@
         "title": "Requirement",
         "type": "object"
       },
+      "RequirementChange": {
+        "additionalProperties": false,
+        "description": "单条需求的版本变化；changed_fields 只对 modified 有意义。",
+        "properties": {
+          "change_type": {
+            "$ref": "#/components/schemas/ChangeType"
+          },
+          "changed_fields": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "requirement_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Requirement Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement_id",
+          "change_type",
+          "changed_fields"
+        ],
+        "title": "RequirementChange",
+        "type": "object"
+      },
       "RequirementKind": {
         "enum": [
           "functional",
@@ -1556,6 +2297,51 @@
         ],
         "title": "RequirementPriority",
         "type": "string"
+      },
+      "RiskSeverity": {
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ],
+        "title": "RiskSeverity",
+        "type": "string"
+      },
+      "RoleLoad": {
+        "additionalProperties": false,
+        "description": "按角色聚合的工时分布；critical_hours 只统计关键任务。",
+        "properties": {
+          "critical_hours": {
+            "minimum": 0,
+            "title": "Critical Hours",
+            "type": "number"
+          },
+          "role": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Role",
+            "type": "string"
+          },
+          "task_count": {
+            "minimum": 0,
+            "title": "Task Count",
+            "type": "integer"
+          },
+          "total_hours": {
+            "minimum": 0,
+            "title": "Total Hours",
+            "type": "number"
+          }
+        },
+        "required": [
+          "role",
+          "task_count",
+          "total_hours",
+          "critical_hours"
+        ],
+        "title": "RoleLoad",
+        "type": "object"
       },
       "RunError": {
         "additionalProperties": false,
@@ -1822,6 +2608,162 @@
         "title": "SavePlanRevisionRequest",
         "type": "object"
       },
+      "SpecChangeRequest": {
+        "additionalProperties": false,
+        "description": "分析两份规格版本对一组任务的影响；tasks 是当前计划里的任务。",
+        "properties": {
+          "base_revision_id": {
+            "format": "uuid",
+            "title": "Base Revision Id",
+            "type": "string"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanningPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "target_revision_id": {
+            "format": "uuid",
+            "title": "Target Revision Id",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "base_revision_id",
+          "target_revision_id",
+          "tasks"
+        ],
+        "title": "SpecChangeRequest",
+        "type": "object"
+      },
+      "SpecChangeResponse": {
+        "additionalProperties": false,
+        "description": "差异 + 影响 + 现有任务在目标规格下的重新校验预览（可能 valid=false）。",
+        "properties": {
+          "diff": {
+            "$ref": "#/components/schemas/SpecDiff"
+          },
+          "impact": {
+            "$ref": "#/components/schemas/ImpactAnalysis"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/PlanDerivation"
+          }
+        },
+        "required": [
+          "diff",
+          "impact",
+          "preview"
+        ],
+        "title": "SpecChangeResponse",
+        "type": "object"
+      },
+      "SpecDiff": {
+        "additionalProperties": false,
+        "description": "两份规格版本的需求级差异；所有 id 列表按字典序稳定输出。",
+        "properties": {
+          "added_requirement_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Added Requirement Ids",
+            "type": "array"
+          },
+          "base_revision_id": {
+            "format": "uuid",
+            "title": "Base Revision Id",
+            "type": "string"
+          },
+          "modified_requirement_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Modified Requirement Ids",
+            "type": "array"
+          },
+          "product_fields": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Product Fields",
+            "type": "array"
+          },
+          "removed_requirement_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Removed Requirement Ids",
+            "type": "array"
+          },
+          "requirement_changes": {
+            "items": {
+              "$ref": "#/components/schemas/RequirementChange"
+            },
+            "maxItems": 200,
+            "title": "Requirement Changes",
+            "type": "array"
+          },
+          "target_revision_id": {
+            "format": "uuid",
+            "title": "Target Revision Id",
+            "type": "string"
+          },
+          "unchanged_requirement_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Unchanged Requirement Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "base_revision_id",
+          "target_revision_id",
+          "product_fields",
+          "requirement_changes",
+          "added_requirement_ids",
+          "removed_requirement_ids",
+          "modified_requirement_ids",
+          "unchanged_requirement_ids"
+        ],
+        "title": "SpecDiff",
+        "type": "object"
+      },
       "SpecInput": {
         "additionalProperties": false,
         "properties": {
@@ -1977,6 +2919,251 @@
           "to"
         ],
         "title": "StageEdge",
+        "type": "object"
+      },
+      "StageGate": {
+        "additionalProperties": false,
+        "description": "单个阶段的完成度与阻塞任务；blocking_task_ids 是尚未完成的任务。",
+        "properties": {
+          "blocking_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Blocking Task Ids",
+            "type": "array"
+          },
+          "completed_tasks": {
+            "minimum": 0,
+            "title": "Completed Tasks",
+            "type": "integer"
+          },
+          "completion_ratio": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Completion Ratio",
+            "type": "number"
+          },
+          "stage_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Stage Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StageGateState"
+          },
+          "total_tasks": {
+            "minimum": 0,
+            "title": "Total Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stage_id",
+          "state",
+          "total_tasks",
+          "completed_tasks",
+          "completion_ratio",
+          "blocking_task_ids"
+        ],
+        "title": "StageGate",
+        "type": "object"
+      },
+      "StageGatePolicy": {
+        "additionalProperties": false,
+        "description": "阶段门禁策略；stage_order 决定准入关系，min_completion_ratio 决定退出阈值。",
+        "properties": {
+          "min_completion_ratio": {
+            "default": 1.0,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Min Completion Ratio",
+            "type": "number"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/StageRoleRule"
+            },
+            "maxItems": 100,
+            "title": "Rules",
+            "type": "array"
+          },
+          "rules_version": {
+            "const": "1.0",
+            "title": "Rules Version",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "stage_order": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Stage Order",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "rules_version",
+          "stage_order",
+          "rules"
+        ],
+        "title": "StageGatePolicy",
+        "type": "object"
+      },
+      "StageGateReport": {
+        "additionalProperties": false,
+        "description": "阶段门禁判定结果；active_stage_id 是第一个未达标的阶段。",
+        "properties": {
+          "active_stage_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Active Stage Id"
+          },
+          "all_stages_passed": {
+            "title": "All Stages Passed",
+            "type": "boolean"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "maxItems": 2000,
+            "title": "Issues",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageGate"
+            },
+            "maxItems": 1000,
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages",
+          "all_stages_passed",
+          "issues"
+        ],
+        "title": "StageGateReport",
+        "type": "object"
+      },
+      "StageGateRequest": {
+        "additionalProperties": false,
+        "description": "阶段门禁请求；completed_task_ids 是外部传入的完成状态，不落库。",
+        "properties": {
+          "completed_task_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "title": "Completed Task Ids",
+            "type": "array"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/StageGatePolicy"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "completed_task_ids",
+          "policy"
+        ],
+        "title": "StageGateRequest",
+        "type": "object"
+      },
+      "StageGateState": {
+        "description": "阶段状态：BLOCKED 表示被前序阶段卡住，不是自身任务有问题。",
+        "enum": [
+          "not_started",
+          "active",
+          "completed",
+          "blocked"
+        ],
+        "title": "StageGateState",
+        "type": "string"
+      },
+      "StageRoleRule": {
+        "additionalProperties": false,
+        "description": "阶段角色规则；allowed_roles 为 null 表示不限制。",
+        "properties": {
+          "allowed_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Allowed Roles"
+          },
+          "required_roles": {
+            "default": [],
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            "title": "Required Roles",
+            "type": "array"
+          },
+          "stage_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Stage Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage_id"
+        ],
+        "title": "StageRoleRule",
         "type": "object"
       },
       "Task": {
@@ -2163,6 +3350,46 @@
         "title": "TaskAssumption",
         "type": "object"
       },
+      "TaskChangeKind": {
+        "enum": [
+          "added",
+          "removed",
+          "modified"
+        ],
+        "title": "TaskChangeKind",
+        "type": "string"
+      },
+      "TaskDelta": {
+        "additionalProperties": false,
+        "description": "单个任务在两个计划版本间的变化；added/removed 的 changed_fields 为空。",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TaskChangeKind"
+          },
+          "task_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "kind",
+          "changed_fields"
+        ],
+        "title": "TaskDelta",
+        "type": "object"
+      },
       "TaskEdge": {
         "additionalProperties": false,
         "description": "依赖边 source→target，表示 target 必须等待 source。",
@@ -2263,6 +3490,69 @@
           "blocking_questions"
         ],
         "title": "TaskProposal",
+        "type": "object"
+      },
+      "TaskSchedule": {
+        "additionalProperties": false,
+        "description": "单个任务的 CPM 时间参数；total_float 为 0 即关键任务。",
+        "properties": {
+          "duration_hours": {
+            "exclusiveMinimum": 0,
+            "title": "Duration Hours",
+            "type": "number"
+          },
+          "earliest_finish": {
+            "minimum": 0,
+            "title": "Earliest Finish",
+            "type": "number"
+          },
+          "earliest_start": {
+            "minimum": 0,
+            "title": "Earliest Start",
+            "type": "number"
+          },
+          "effort_source": {
+            "$ref": "#/components/schemas/EffortSource"
+          },
+          "is_critical": {
+            "title": "Is Critical",
+            "type": "boolean"
+          },
+          "latest_finish": {
+            "minimum": 0,
+            "title": "Latest Finish",
+            "type": "number"
+          },
+          "latest_start": {
+            "minimum": 0,
+            "title": "Latest Start",
+            "type": "number"
+          },
+          "task_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "total_float": {
+            "minimum": 0,
+            "title": "Total Float",
+            "type": "number"
+          }
+        },
+        "required": [
+          "task_id",
+          "duration_hours",
+          "effort_source",
+          "earliest_start",
+          "earliest_finish",
+          "latest_start",
+          "latest_finish",
+          "total_float",
+          "is_critical"
+        ],
+        "title": "TaskSchedule",
         "type": "object"
       },
       "TokenUsage": {
@@ -2488,6 +3778,112 @@
         "summary": "确定性拓扑分层与并行批次",
         "tags": [
           "orchestration"
+        ]
+      }
+    },
+    "/api/v1/plan-analyses": {
+      "post": {
+        "operationId": "analyzePlan",
+        "parameters": [
+          {
+            "description": "写命令幂等键（UUID 字符串）；同键异内容返回 409",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanAnalysisRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAnalysisResponse"
+                }
+              }
+            },
+            "description": "200 成功"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "VALIDATION_FAILED"
+          }
+        },
+        "summary": "关键路径、工期、冗余依赖与可执行性分析",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/plan-diffs": {
+      "post": {
+        "operationId": "diffPlans",
+        "parameters": [
+          {
+            "description": "写命令幂等键（UUID 字符串）；同键异内容返回 409",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanDiffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanDiff"
+                }
+              }
+            },
+            "description": "200 成功"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "VALIDATION_FAILED"
+          }
+        },
+        "summary": "对比两个计划版本的任务与依赖变化",
+        "tags": [
+          "analysis"
         ]
       }
     },
@@ -3274,6 +4670,69 @@
         ]
       }
     },
+    "/api/v1/spec-changes": {
+      "post": {
+        "operationId": "analyzeSpecChange",
+        "parameters": [
+          {
+            "description": "写命令幂等键（UUID 字符串）；同键异内容返回 409",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpecChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecChangeResponse"
+                }
+              }
+            },
+            "description": "200 成功"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "VALIDATION_FAILED"
+          }
+        },
+        "summary": "比较规格版本并报告任务影响范围",
+        "tags": [
+          "changes"
+        ]
+      }
+    },
     "/api/v1/spec-revisions/{revision_id}": {
       "get": {
         "operationId": "getSpecRevision",
@@ -3367,6 +4826,59 @@
         "summary": "结构与确定性问题检查，不调用模型",
         "tags": [
           "specs"
+        ]
+      }
+    },
+    "/api/v1/stage-gates": {
+      "post": {
+        "operationId": "evaluateStageGates",
+        "parameters": [
+          {
+            "description": "写命令幂等键（UUID 字符串）；同键异内容返回 409",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageGateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageGateReport"
+                }
+              }
+            },
+            "description": "200 成功"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "VALIDATION_FAILED"
+          }
+        },
+        "summary": "按完成状态判定阶段准入与退出",
+        "tags": [
+          "governance"
         ]
       }
     },
