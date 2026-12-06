@@ -1,0 +1,262 @@
+{
+  "case": "P6 完整案例验收（评审看板）",
+  "base_url": "http://127.0.0.1:8000",
+  "steps": [
+    {
+      "step": "A1 服务可达",
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "status": 200,
+      "elapsed_ms": 60.5,
+      "facts": {}
+    },
+    {
+      "step": "A2 创建项目",
+      "method": "POST",
+      "path": "/api/v1/projects",
+      "status": 201,
+      "elapsed_ms": 20.1,
+      "facts": {
+        "project_id": "23295588-e70a-4122-bc74-5453fc4fcc45"
+      }
+    },
+    {
+      "step": "A3 保存规格",
+      "method": "POST",
+      "path": "/api/v1/projects/23295588-e70a-4122-bc74-5453fc4fcc45/spec-revisions",
+      "status": 201,
+      "elapsed_ms": 26.2,
+      "facts": {
+        "spec_revision_id": "fc43c41f-78cf-421e-ba5b-da671b1091ff"
+      }
+    },
+    {
+      "step": "A4 规划运行",
+      "method": "POST/GET",
+      "path": "/api/v1/planning-runs",
+      "status": 200,
+      "elapsed_ms": 37.2,
+      "facts": {
+        "run_id": "80815db1-2425-4200-b2d3-5f17de667448",
+        "tasks": 4
+      }
+    },
+    {
+      "step": "A5 保存计划版本",
+      "method": "POST",
+      "path": "/api/v1/projects/23295588-e70a-4122-bc74-5453fc4fcc45/plans",
+      "status": 201,
+      "elapsed_ms": 53.2,
+      "facts": {
+        "plan_revision_id": "f536470c-a3a6-4bdf-810b-f745cae861cb"
+      }
+    },
+    {
+      "step": "A6 草案生成",
+      "method": "POST",
+      "path": "/api/v1/projects/23295588-e70a-4122-bc74-5453fc4fcc45/workflow-plans",
+      "status": 200,
+      "elapsed_ms": 52.8,
+      "facts": {
+        "nodes": [
+          "start",
+          "A",
+          "B",
+          "C",
+          "D",
+          "end"
+        ],
+        "modules": [],
+        "valid": true
+      }
+    },
+    {
+      "step": "A7 应用草案",
+      "method": "POST",
+      "path": "/api/v1/projects/23295588-e70a-4122-bc74-5453fc4fcc45/workflow-plan-drafts/apply",
+      "status": 201,
+      "elapsed_ms": 26.6,
+      "facts": {
+        "workflow_id": "5697f246-b486-5488-bbfe-9fea8396216c",
+        "revision": 1
+      }
+    },
+    {
+      "step": "A8a 挂载能力并保存",
+      "method": "PUT",
+      "path": "/api/v1/workflows/5697f246-b486-5488-bbfe-9fea8396216c",
+      "status": 200,
+      "elapsed_ms": 56.3,
+      "facts": {
+        "revision": 2,
+        "bindings": 4,
+        "elapsed_ms": 38.6
+      }
+    },
+    {
+      "step": "A8b 非法 patch 被拒",
+      "method": "POST",
+      "path": "/api/v1/workflows/5697f246-b486-5488-bbfe-9fea8396216c/patch",
+      "status": 422,
+      "elapsed_ms": 70.0,
+      "facts": {
+        "error": "VALIDATION_FAILED",
+        "issues": [
+          "PATCH_OPERATION_FAILED"
+        ],
+        "revision_unchanged": 2,
+        "elapsed_ms": 35.6
+      }
+    },
+    {
+      "step": "A8c patch 预览",
+      "method": "POST",
+      "path": "/api/v1/workflows/5697f246-b486-5488-bbfe-9fea8396216c/patch/preview",
+      "status": 200,
+      "elapsed_ms": 35.4,
+      "facts": {
+        "before": {
+          "node_count": 6,
+          "edge_count": 6,
+          "module_count": 0,
+          "data_binding_count": 3,
+          "resource_binding_count": 4,
+          "error_count": 0,
+          "warning_count": 0
+        },
+        "after": {
+          "node_count": 6,
+          "edge_count": 6,
+          "module_count": 0,
+          "data_binding_count": 3,
+          "resource_binding_count": 4,
+          "error_count": 0,
+          "warning_count": 0
+        },
+        "issues_added": []
+      }
+    },
+    {
+      "step": "A8d patch 应用",
+      "method": "POST",
+      "path": "/api/v1/workflows/5697f246-b486-5488-bbfe-9fea8396216c/patch",
+      "status": 200,
+      "elapsed_ms": 24.7,
+      "facts": {
+        "revision": 3,
+        "ops": 1
+      }
+    },
+    {
+      "step": "A9 冻结版本",
+      "method": "POST",
+      "path": "/api/v1/workflows/5697f246-b486-5488-bbfe-9fea8396216c/versions",
+      "status": 201,
+      "elapsed_ms": 24.6,
+      "facts": {
+        "version_id": "d294bcd7-deed-48aa-b41d-354c43c13264",
+        "execution_ready": true
+      }
+    },
+    {
+      "step": "A10 执行交接",
+      "method": "POST",
+      "path": "/api/v1/executions",
+      "status": 201,
+      "elapsed_ms": 98.4,
+      "facts": {
+        "receipt_id": "f838584c-65be-4f33-ba8f-0e368d0cc779",
+        "run_id": "a36a22a1-ec21-4ee4-a150-8800921c1964",
+        "status": "ACCEPTED",
+        "history": 1,
+        "executor": {
+          "available": true,
+          "node_types": [
+            "agent",
+            "condition",
+            "end",
+            "human",
+            "llm",
+            "merge",
+            "start",
+            "subflow",
+            "task",
+            "tool"
+          ],
+          "source": "configuration"
+        }
+      }
+    },
+    {
+      "step": "B1 保存冲突",
+      "method": "PUT",
+      "path": "/api/v1/workflows/5697f246-b486-5488-bbfe-9fea8396216c",
+      "status": 409,
+      "elapsed_ms": 48.2,
+      "facts": {
+        "error": "REVISION_CONFLICT",
+        "message": "版本已变化，当前版本为 3"
+      }
+    },
+    {
+      "step": "B2 校验失败",
+      "method": "PUT",
+      "path": "/api/v1/workflows/5697f246-b486-5488-bbfe-9fea8396216c",
+      "status": 422,
+      "elapsed_ms": 48.8,
+      "facts": {
+        "error": "VALIDATION_FAILED",
+        "issues": [
+          "UNREACHABLE_NODE",
+          "DEAD_END_PATH"
+        ]
+      }
+    },
+    {
+      "step": "B3 恢复",
+      "method": "POST",
+      "path": "/api/v1/workflows/5697f246-b486-5488-bbfe-9fea8396216c/restore",
+      "status": 200,
+      "elapsed_ms": 20.8,
+      "facts": {
+        "revision": 4,
+        "nodes": [
+          "start",
+          "A",
+          "B",
+          "C",
+          "D",
+          "end"
+        ]
+      }
+    },
+    {
+      "step": "B4 导出/导入",
+      "method": "GET/POST",
+      "path": "/api/v1/workflows/5697f246-b486-5488-bbfe-9fea8396216c/export",
+      "status": 201,
+      "elapsed_ms": 68.7,
+      "facts": {
+        "source_nodes": 6,
+        "imported_id": "66f950b9-28dc-4cfb-8e0d-f5391c868b34"
+      }
+    },
+    {
+      "step": "B5 布局冲突",
+      "method": "PUT",
+      "path": "/api/v1/workflows/5697f246-b486-5488-bbfe-9fea8396216c/layout",
+      "status": 409,
+      "elapsed_ms": 72.1,
+      "facts": {
+        "error": "REVISION_CONFLICT"
+      }
+    }
+  ],
+  "totals": {
+    "elapsed_ms": 844.6,
+    "model_calls": 0,
+    "manual_edits": 5,
+    "intended_failures": 4,
+    "note": "规划/生成全部使用 TEST fixture 与 deterministic 模式，未调用真实模型；人工修改=4 个能力挂载 + 1 次重命名；预期失败=非法 patch、保存冲突、校验失败、布局冲突"
+  }
+}

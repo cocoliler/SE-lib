@@ -1,0 +1,1194 @@
+{
+  "workflow": {
+    "id": "47a2faf1-0114-51c9-875f-4627b70d1add",
+    "project_id": "658ca8db-6085-4ebe-b5c6-608d03fa9b7c",
+    "revision": 1,
+    "workflow_type": "software_development",
+    "spec_revision_id": "3ce4d496-42bb-4d1c-9829-ec36a341cb23",
+    "plan_revision_id": "febc6707-cd8f-4868-8d0a-dd377ab504f5",
+    "name": "社区读书会活动策划",
+    "definition": {
+      "workflow_id": "47a2faf1-0114-51c9-875f-4627b70d1add",
+      "schema_version": "1.0",
+      "project_id": "658ca8db-6085-4ebe-b5c6-608d03fa9b7c",
+      "spec_revision_id": "3ce4d496-42bb-4d1c-9829-ec36a341cb23",
+      "plan_revision_id": "febc6707-cd8f-4868-8d0a-dd377ab504f5",
+      "workflow_type": "software_development",
+      "nodes": [
+        {
+          "node_id": "start",
+          "type": "start",
+          "name": "开始",
+          "task_refs": [],
+          "requirement_refs": [],
+          "inputs": [],
+          "outputs": [
+            {
+              "port": "out",
+              "fields": [],
+              "field_types": {}
+            }
+          ],
+          "execution_policy": {
+            "timeout_s": null,
+            "retry": 0,
+            "permission": [],
+            "budget_tokens": null
+          },
+          "locked": false,
+          "locked_fields": [],
+          "config": {
+            "inputs": [
+              {
+                "id": "input-spec",
+                "name": "设计规格",
+                "kind": "spec_revision",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "node_id": "mod-planning",
+          "type": "subflow",
+          "name": "planning",
+          "task_refs": [
+            "T1",
+            "T2",
+            "T3",
+            "T4",
+            "T5"
+          ],
+          "requirement_refs": [
+            "R1",
+            "R2",
+            "R3",
+            "R5",
+            "R4"
+          ],
+          "inputs": [
+            {
+              "port": "in",
+              "fields": [],
+              "field_types": {}
+            }
+          ],
+          "outputs": [
+            {
+              "port": "result",
+              "fields": [
+                "D1",
+                "D2"
+              ],
+              "field_types": {}
+            }
+          ],
+          "execution_policy": {
+            "timeout_s": null,
+            "retry": 0,
+            "permission": [],
+            "budget_tokens": null
+          },
+          "locked": false,
+          "locked_fields": [],
+          "config": {
+            "module_id": "mod-planning",
+            "name": "planning",
+            "summary": "阶段 planning，5 个任务",
+            "task_count": 5
+          }
+        },
+        {
+          "node_id": "mod-consolidation",
+          "type": "subflow",
+          "name": "consolidation",
+          "task_refs": [
+            "T6"
+          ],
+          "requirement_refs": [
+            "R1",
+            "R2",
+            "R3",
+            "R4",
+            "R5"
+          ],
+          "inputs": [
+            {
+              "port": "in",
+              "fields": [],
+              "field_types": {}
+            }
+          ],
+          "outputs": [
+            {
+              "port": "result",
+              "fields": [
+                "D1",
+                "D2"
+              ],
+              "field_types": {}
+            }
+          ],
+          "execution_policy": {
+            "timeout_s": null,
+            "retry": 0,
+            "permission": [],
+            "budget_tokens": null
+          },
+          "locked": false,
+          "locked_fields": [],
+          "config": {
+            "module_id": "mod-consolidation",
+            "name": "consolidation",
+            "summary": "阶段 consolidation，1 个任务",
+            "task_count": 1
+          }
+        },
+        {
+          "node_id": "mod-execution",
+          "type": "subflow",
+          "name": "execution",
+          "task_refs": [
+            "T7"
+          ],
+          "requirement_refs": [
+            "R1",
+            "R2",
+            "R3",
+            "R4",
+            "R5"
+          ],
+          "inputs": [
+            {
+              "port": "in",
+              "fields": [],
+              "field_types": {}
+            }
+          ],
+          "outputs": [
+            {
+              "port": "result",
+              "fields": [
+                "D1",
+                "D2"
+              ],
+              "field_types": {}
+            }
+          ],
+          "execution_policy": {
+            "timeout_s": null,
+            "retry": 0,
+            "permission": [],
+            "budget_tokens": null
+          },
+          "locked": false,
+          "locked_fields": [],
+          "config": {
+            "module_id": "mod-execution",
+            "name": "execution",
+            "summary": "阶段 execution，1 个任务",
+            "task_count": 1
+          }
+        },
+        {
+          "node_id": "end",
+          "type": "end",
+          "name": "结束",
+          "task_refs": [],
+          "requirement_refs": [],
+          "inputs": [
+            {
+              "port": "in",
+              "fields": [],
+              "field_types": {}
+            }
+          ],
+          "outputs": [],
+          "execution_policy": {
+            "timeout_s": null,
+            "retry": 0,
+            "permission": [],
+            "budget_tokens": null
+          },
+          "locked": false,
+          "locked_fields": [],
+          "config": {
+            "outputs": [
+              {
+                "id": "out-1",
+                "name": "交付 mod-execution",
+                "source_node_id": "mod-execution",
+                "source_field": "result"
+              }
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "source_node_id": "start",
+          "target_node_id": "mod-planning",
+          "source_port": "out",
+          "target_port": "in"
+        },
+        {
+          "source_node_id": "mod-planning",
+          "target_node_id": "mod-consolidation",
+          "source_port": "result",
+          "target_port": "in"
+        },
+        {
+          "source_node_id": "mod-consolidation",
+          "target_node_id": "mod-execution",
+          "source_port": "result",
+          "target_port": "in"
+        },
+        {
+          "source_node_id": "mod-execution",
+          "target_node_id": "end",
+          "source_port": "result",
+          "target_port": "in"
+        }
+      ],
+      "data_bindings": [
+        {
+          "binding_id": "auto-01",
+          "source": {
+            "kind": "node_output",
+            "node_id": "mod-planning",
+            "field": "D1"
+          },
+          "target": {
+            "node_id": "mod-consolidation",
+            "field": "input"
+          }
+        },
+        {
+          "binding_id": "auto-02",
+          "source": {
+            "kind": "node_output",
+            "node_id": "mod-planning",
+            "field": "D1"
+          },
+          "target": {
+            "node_id": "mod-consolidation",
+            "field": "input"
+          }
+        },
+        {
+          "binding_id": "auto-03",
+          "source": {
+            "kind": "node_output",
+            "node_id": "mod-planning",
+            "field": "D1"
+          },
+          "target": {
+            "node_id": "mod-consolidation",
+            "field": "input"
+          }
+        },
+        {
+          "binding_id": "auto-04",
+          "source": {
+            "kind": "node_output",
+            "node_id": "mod-planning",
+            "field": "D1"
+          },
+          "target": {
+            "node_id": "mod-consolidation",
+            "field": "input"
+          }
+        },
+        {
+          "binding_id": "auto-05",
+          "source": {
+            "kind": "node_output",
+            "node_id": "mod-planning",
+            "field": "D1"
+          },
+          "target": {
+            "node_id": "mod-consolidation",
+            "field": "input"
+          }
+        },
+        {
+          "binding_id": "auto-06",
+          "source": {
+            "kind": "node_output",
+            "node_id": "mod-consolidation",
+            "field": "D1"
+          },
+          "target": {
+            "node_id": "mod-execution",
+            "field": "input"
+          }
+        },
+        {
+          "binding_id": "auto-07",
+          "source": {
+            "kind": "node_output",
+            "node_id": "mod-consolidation",
+            "field": "D2"
+          },
+          "target": {
+            "node_id": "mod-execution",
+            "field": "input"
+          }
+        }
+      ],
+      "resource_bindings": [],
+      "modules": [
+        {
+          "module_id": "mod-planning",
+          "name": "planning",
+          "summary": "阶段 planning，5 个任务",
+          "nodes": [
+            {
+              "node_id": "start",
+              "type": "start",
+              "name": "planning 开始",
+              "task_refs": [],
+              "requirement_refs": [],
+              "inputs": [],
+              "outputs": [
+                {
+                  "port": "out",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "inputs": []
+              }
+            },
+            {
+              "node_id": "T1",
+              "type": "task",
+              "name": "确定4期主题与书单",
+              "task_refs": [
+                "T1"
+              ],
+              "requirement_refs": [
+                "R1"
+              ],
+              "inputs": [
+                {
+                  "port": "in",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "outputs": [
+                {
+                  "port": "result",
+                  "fields": [
+                    "D1"
+                  ],
+                  "field_types": {}
+                }
+              ],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "description": "围绕社区居民阅读兴趣，确定4期主题读书会的主题、每期书单与选题理由，形成主题书单文档。",
+                "assigned_role": "planner",
+                "priority": "high",
+                "deliverables": [
+                  {
+                    "id": "D1",
+                    "text": "4期主题书单文档，含每期主题、书单与选题理由"
+                  }
+                ],
+                "acceptance_criteria": [
+                  "文档列出4期各自主题与书单，书单条目齐全",
+                  "每期均给出选题理由，可由第三方独立读懂"
+                ]
+              }
+            },
+            {
+              "node_id": "T2",
+              "type": "task",
+              "name": "设计每期活动流程与时间表",
+              "task_refs": [
+                "T2"
+              ],
+              "requirement_refs": [
+                "R2"
+              ],
+              "inputs": [
+                {
+                  "port": "in",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "outputs": [
+                {
+                  "port": "result",
+                  "fields": [
+                    "D1"
+                  ],
+                  "field_types": {}
+                }
+              ],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "description": "依据主题书单设计每期活动流程，覆盖签到、导读、自由分享、总结四个环节并标注每环节时长。",
+                "assigned_role": "planner",
+                "priority": "high",
+                "deliverables": [
+                  {
+                    "id": "D1",
+                    "text": "每期活动流程与时间表，含四环节及时长"
+                  }
+                ],
+                "acceptance_criteria": [
+                  "每期流程均含签到、导读、自由分享、总结四个环节",
+                  "每个环节标注明确时长，总时长与活动安排一致"
+                ]
+              }
+            },
+            {
+              "node_id": "T3",
+              "type": "task",
+              "name": "制定宣传推广方案与物料清单",
+              "task_refs": [
+                "T3"
+              ],
+              "requirement_refs": [
+                "R3"
+              ],
+              "inputs": [
+                {
+                  "port": "in",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "outputs": [
+                {
+                  "port": "result",
+                  "fields": [
+                    "D1",
+                    "D2"
+                  ],
+                  "field_types": {}
+                }
+              ],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "description": "制定宣传推广方案，涵盖海报内容、社群通知文案、报名方式与物料清单，适配社区现有社群工具。",
+                "assigned_role": "planner",
+                "priority": "high",
+                "deliverables": [
+                  {
+                    "id": "D1",
+                    "text": "宣传推广方案，含海报文案、社群通知与报名方式说明"
+                  },
+                  {
+                    "id": "D2",
+                    "text": "宣传物料清单"
+                  }
+                ],
+                "acceptance_criteria": [
+                  "方案覆盖海报、社群通知与报名方式三项内容",
+                  "物料清单逐项列出所需物料，可直接用于制作与采购"
+                ]
+              }
+            },
+            {
+              "node_id": "T4",
+              "type": "task",
+              "name": "编制单期预算与支出记录模板",
+              "task_refs": [
+                "T4"
+              ],
+              "requirement_refs": [
+                "R5"
+              ],
+              "inputs": [
+                {
+                  "port": "in",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "outputs": [
+                {
+                  "port": "result",
+                  "fields": [
+                    "D1",
+                    "D2"
+                  ],
+                  "field_types": {}
+                }
+              ],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "description": "按单期不超过300元的上限编制预算表，并设计支出记录模板，供每期活动登记使用。",
+                "assigned_role": "planner",
+                "priority": "high",
+                "deliverables": [
+                  {
+                    "id": "D1",
+                    "text": "单期活动预算表"
+                  },
+                  {
+                    "id": "D2",
+                    "text": "支出记录模板"
+                  }
+                ],
+                "acceptance_criteria": [
+                  "预算表合计不超过300元并逐项列明科目",
+                  "支出记录模板含日期、科目、金额、凭证字段"
+                ]
+              }
+            },
+            {
+              "node_id": "T5",
+              "type": "task",
+              "name": "制定志愿者分工与现场执行清单",
+              "task_refs": [
+                "T5"
+              ],
+              "requirement_refs": [
+                "R4"
+              ],
+              "inputs": [
+                {
+                  "port": "in",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "outputs": [
+                {
+                  "port": "result",
+                  "fields": [
+                    "D1"
+                  ],
+                  "field_types": {}
+                }
+              ],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "description": "结合流程时间表与宣传安排，制定志愿者岗位分工、职责与现场执行清单。",
+                "assigned_role": "coordinator",
+                "priority": "medium",
+                "deliverables": [
+                  {
+                    "id": "D1",
+                    "text": "志愿者岗位分工表与现场执行清单"
+                  }
+                ],
+                "acceptance_criteria": [
+                  "每个岗位明确负责人与职责",
+                  "现场执行清单按环节列出可勾选的操作项"
+                ]
+              }
+            },
+            {
+              "node_id": "end",
+              "type": "end",
+              "name": "planning 结束",
+              "task_refs": [],
+              "requirement_refs": [],
+              "inputs": [
+                {
+                  "port": "in",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "outputs": [],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "outputs": [
+                  {
+                    "id": "out-1",
+                    "name": "交付 T4",
+                    "source_node_id": "T4",
+                    "source_field": "result"
+                  },
+                  {
+                    "id": "out-2",
+                    "name": "交付 T5",
+                    "source_node_id": "T5",
+                    "source_field": "result"
+                  }
+                ]
+              }
+            }
+          ],
+          "edges": [
+            {
+              "source_node_id": "start",
+              "target_node_id": "T1",
+              "source_port": "out",
+              "target_port": "in"
+            },
+            {
+              "source_node_id": "T1",
+              "target_node_id": "T2",
+              "source_port": "result",
+              "target_port": "in"
+            },
+            {
+              "source_node_id": "T1",
+              "target_node_id": "T3",
+              "source_port": "result",
+              "target_port": "in"
+            },
+            {
+              "source_node_id": "T2",
+              "target_node_id": "T4",
+              "source_port": "result",
+              "target_port": "in"
+            },
+            {
+              "source_node_id": "T3",
+              "target_node_id": "T4",
+              "source_port": "result",
+              "target_port": "in"
+            },
+            {
+              "source_node_id": "T2",
+              "target_node_id": "T5",
+              "source_port": "result",
+              "target_port": "in"
+            },
+            {
+              "source_node_id": "T3",
+              "target_node_id": "T5",
+              "source_port": "result",
+              "target_port": "in"
+            },
+            {
+              "source_node_id": "T4",
+              "target_node_id": "end",
+              "source_port": "result",
+              "target_port": "in"
+            },
+            {
+              "source_node_id": "T5",
+              "target_node_id": "end",
+              "source_port": "result",
+              "target_port": "in"
+            }
+          ],
+          "data_bindings": [
+            {
+              "binding_id": "b01",
+              "source": {
+                "kind": "spec_field",
+                "pointer": "/requirements"
+              },
+              "target": {
+                "node_id": "T1",
+                "field": "requirements"
+              }
+            },
+            {
+              "binding_id": "b02",
+              "source": {
+                "kind": "node_output",
+                "node_id": "T1",
+                "field": "D1"
+              },
+              "target": {
+                "node_id": "T2",
+                "field": "input"
+              }
+            },
+            {
+              "binding_id": "b03",
+              "source": {
+                "kind": "node_output",
+                "node_id": "T1",
+                "field": "D1"
+              },
+              "target": {
+                "node_id": "T3",
+                "field": "input"
+              }
+            },
+            {
+              "binding_id": "b04",
+              "source": {
+                "kind": "node_output",
+                "node_id": "T2",
+                "field": "D1"
+              },
+              "target": {
+                "node_id": "T4",
+                "field": "input"
+              }
+            },
+            {
+              "binding_id": "b05",
+              "source": {
+                "kind": "node_output",
+                "node_id": "T3",
+                "field": "D2"
+              },
+              "target": {
+                "node_id": "T4",
+                "field": "input"
+              }
+            },
+            {
+              "binding_id": "b06",
+              "source": {
+                "kind": "node_output",
+                "node_id": "T2",
+                "field": "D1"
+              },
+              "target": {
+                "node_id": "T5",
+                "field": "input"
+              }
+            },
+            {
+              "binding_id": "b07",
+              "source": {
+                "kind": "node_output",
+                "node_id": "T3",
+                "field": "D1"
+              },
+              "target": {
+                "node_id": "T5",
+                "field": "input"
+              }
+            }
+          ],
+          "resource_bindings": [],
+          "task_refs": [
+            "T1",
+            "T2",
+            "T3",
+            "T4",
+            "T5"
+          ]
+        },
+        {
+          "module_id": "mod-consolidation",
+          "name": "consolidation",
+          "summary": "阶段 consolidation，1 个任务",
+          "nodes": [
+            {
+              "node_id": "start",
+              "type": "start",
+              "name": "consolidation 开始",
+              "task_refs": [],
+              "requirement_refs": [],
+              "inputs": [],
+              "outputs": [
+                {
+                  "port": "out",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "inputs": []
+              }
+            },
+            {
+              "node_id": "T6",
+              "type": "task",
+              "name": "汇总活动策划书与执行手册",
+              "task_refs": [
+                "T6"
+              ],
+              "requirement_refs": [
+                "R1",
+                "R2",
+                "R3",
+                "R4",
+                "R5"
+              ],
+              "inputs": [
+                {
+                  "port": "in",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "outputs": [
+                {
+                  "port": "result",
+                  "fields": [
+                    "D1",
+                    "D2"
+                  ],
+                  "field_types": {}
+                }
+              ],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "description": "将主题书单、流程时间表、宣传方案、预算与分工整合为活动策划书与执行手册，形成可分发版本。",
+                "assigned_role": "planner",
+                "priority": "high",
+                "deliverables": [
+                  {
+                    "id": "D1",
+                    "text": "活动策划书"
+                  },
+                  {
+                    "id": "D2",
+                    "text": "执行手册"
+                  }
+                ],
+                "acceptance_criteria": [
+                  "策划书完整包含主题书单、流程时间表、宣传方案、预算与分工",
+                  "执行手册按活动前、中、后阶段组织，可直接交志愿者使用"
+                ]
+              }
+            },
+            {
+              "node_id": "end",
+              "type": "end",
+              "name": "consolidation 结束",
+              "task_refs": [],
+              "requirement_refs": [],
+              "inputs": [
+                {
+                  "port": "in",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "outputs": [],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "outputs": [
+                  {
+                    "id": "out-1",
+                    "name": "交付 T6",
+                    "source_node_id": "T6",
+                    "source_field": "result"
+                  }
+                ]
+              }
+            }
+          ],
+          "edges": [
+            {
+              "source_node_id": "start",
+              "target_node_id": "T6",
+              "source_port": "out",
+              "target_port": "in"
+            },
+            {
+              "source_node_id": "T6",
+              "target_node_id": "end",
+              "source_port": "result",
+              "target_port": "in"
+            }
+          ],
+          "data_bindings": [],
+          "resource_bindings": [],
+          "task_refs": [
+            "T6"
+          ]
+        },
+        {
+          "module_id": "mod-execution",
+          "name": "execution",
+          "summary": "阶段 execution，1 个任务",
+          "nodes": [
+            {
+              "node_id": "start",
+              "type": "start",
+              "name": "execution 开始",
+              "task_refs": [],
+              "requirement_refs": [],
+              "inputs": [],
+              "outputs": [
+                {
+                  "port": "out",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "inputs": []
+              }
+            },
+            {
+              "node_id": "T7",
+              "type": "task",
+              "name": "执行4期读书会并逐期复盘",
+              "task_refs": [
+                "T7"
+              ],
+              "requirement_refs": [
+                "R1",
+                "R2",
+                "R3",
+                "R4",
+                "R5"
+              ],
+              "inputs": [
+                {
+                  "port": "in",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "outputs": [
+                {
+                  "port": "result",
+                  "fields": [
+                    "D1",
+                    "D2"
+                  ],
+                  "field_types": {}
+                }
+              ],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "description": "按策划书与执行手册开展4期主题读书会，每期活动后完成复盘记录并在第4期后整理满意度与总体结论。",
+                "assigned_role": "coordinator",
+                "priority": "high",
+                "deliverables": [
+                  {
+                    "id": "D1",
+                    "text": "4期复盘记录"
+                  },
+                  {
+                    "id": "D2",
+                    "text": "满意度统计与活动总结"
+                  }
+                ],
+                "acceptance_criteria": [
+                  "4期活动均按计划完成并有对应复盘记录",
+                  "满意度统计结果明确，总体满意度不低于80%"
+                ]
+              }
+            },
+            {
+              "node_id": "end",
+              "type": "end",
+              "name": "execution 结束",
+              "task_refs": [],
+              "requirement_refs": [],
+              "inputs": [
+                {
+                  "port": "in",
+                  "fields": [],
+                  "field_types": {}
+                }
+              ],
+              "outputs": [],
+              "execution_policy": {
+                "timeout_s": null,
+                "retry": 0,
+                "permission": [],
+                "budget_tokens": null
+              },
+              "locked": false,
+              "locked_fields": [],
+              "config": {
+                "outputs": [
+                  {
+                    "id": "out-1",
+                    "name": "交付 T7",
+                    "source_node_id": "T7",
+                    "source_field": "result"
+                  }
+                ]
+              }
+            }
+          ],
+          "edges": [
+            {
+              "source_node_id": "start",
+              "target_node_id": "T7",
+              "source_port": "out",
+              "target_port": "in"
+            },
+            {
+              "source_node_id": "T7",
+              "target_node_id": "end",
+              "source_port": "result",
+              "target_port": "in"
+            }
+          ],
+          "data_bindings": [],
+          "resource_bindings": [],
+          "task_refs": [
+            "T7"
+          ]
+        }
+      ],
+      "inputs": [
+        {
+          "id": "input-spec",
+          "name": "设计规格",
+          "kind": "spec_revision",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out-1",
+          "name": "交付 mod-execution",
+          "source_node_id": "mod-execution",
+          "source_field": "result"
+        }
+      ],
+      "execution_policy": {},
+      "revision": 0
+    },
+    "validation_report": {
+      "valid": true,
+      "errors": [],
+      "warnings": [
+        {
+          "code": "EXECUTOR_NOT_WIRED",
+          "severity": "warning",
+          "path": "/modules/0",
+          "message": "5 个节点尚未绑定能力引用，只能作为草稿保存",
+          "task_ids": [
+            "T1",
+            "T2",
+            "T3",
+            "T4",
+            "T5"
+          ],
+          "edges": [],
+          "suggestion": "先挂载已登记的模型、工具或 Agent 能力"
+        },
+        {
+          "code": "EXECUTOR_NOT_WIRED",
+          "severity": "warning",
+          "path": "/modules/1",
+          "message": "1 个节点尚未绑定能力引用，只能作为草稿保存",
+          "task_ids": [
+            "T6"
+          ],
+          "edges": [],
+          "suggestion": "先挂载已登记的模型、工具或 Agent 能力"
+        },
+        {
+          "code": "EXECUTOR_NOT_WIRED",
+          "severity": "warning",
+          "path": "/modules/2",
+          "message": "1 个节点尚未绑定能力引用，只能作为草稿保存",
+          "task_ids": [
+            "T7"
+          ],
+          "edges": [],
+          "suggestion": "先挂载已登记的模型、工具或 Agent 能力"
+        }
+      ],
+      "readiness": {
+        "structure_valid": true,
+        "config_complete": true,
+        "execution_ready": false
+      },
+      "coverage": {
+        "covered_ids": [
+          "R1",
+          "R2",
+          "R3",
+          "R5",
+          "R4"
+        ],
+        "uncovered_ids": []
+      },
+      "rules_version": "1.0",
+      "input_hash": "093a79070204202458b20177f564d63da0aabed0904617a06411982e683217da"
+    },
+    "input_hash": "093a79070204202458b20177f564d63da0aabed0904617a06411982e683217da",
+    "created_at": "2026-12-06T07:30:14Z",
+    "updated_at": "2026-12-06T07:30:14Z"
+  }
+}

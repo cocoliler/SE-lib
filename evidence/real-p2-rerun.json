@@ -1,0 +1,4585 @@
+{
+  "status": "PASS_WITH_HUMAN_REVIEW_PENDING",
+  "started_at": "2026-12-05T10:15:28.649327+00:00",
+  "base_url": "http://127.0.0.1:8000",
+  "input_spec": "delivery\\inputs\\campus-meeting-spec.json",
+  "model_config": "configured-default",
+  "prompt_version": "pm-v1",
+  "rules_version": "1.0",
+  "real_executed": true,
+  "project_id": "2b5ca6d6-4ffb-4fd0-8415-fc3332dd0c2a",
+  "baseline_spec": {
+    "id": "d2d75a45-80cb-4305-b175-eff2e7ca8e1a",
+    "spec_id": "7bafce29-3f49-44e7-a48b-313ccab0d915",
+    "revision": 1,
+    "content": {
+      "schema_version": "1.0",
+      "product_name": "跨园区会议室预约与访客协同平台",
+      "background": "公司在三个园区设有共享会议室。员工目前通过聊天工具登记预约，前台则用独立表格维护访客名单，导致重复占用、临时改期未通知、访客通行权限未及时撤销等问题。首期先在一个园区试点，保留扩展到其他园区的能力。",
+      "goals": [
+        "让员工按时间、容量和设备查找可用会议室并完成预约",
+        "保证同一房间的重叠时段最多只有一笔有效占用",
+        "让行政、前台和员工看到与各自权限匹配的信息，并追踪异常处理"
+      ],
+      "target_users": [
+        "发起和管理会议的员工",
+        "负责特殊房间审批和临时停用的行政人员",
+        "核验访客名单的前台人员",
+        "处理同步故障和检查审计记录的运维人员"
+      ],
+      "requirements": [
+        {
+          "id": "R01",
+          "kind": "functional",
+          "text": "员工可按园区、时间、容量和设备筛选会议室。系统按房间所在园区的时区展示可用时间，并排除停用房间及已占用时段。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "停用房间不会出现在可预约结果中",
+            "同一预约在不同时区的终端上展示同一个实际占用时段"
+          ]
+        },
+        {
+          "id": "R02",
+          "kind": "functional",
+          "text": "支持创建、改期和取消预约。服务端处理并发抢占与重复提交。改期失败时保留原预约。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "两个用户同时提交同一房间的重叠时段，只有一个用户成功占用",
+            "同一请求重复提交，不会生成第二笔预约",
+            "新时段冲突时，原预约的房间和时间保持不变"
+          ]
+        },
+        {
+          "id": "R03",
+          "kind": "functional",
+          "text": "支持每周重复会议。提交前逐次列出冲突，员工可确认跳过冲突日期并创建其余场次。支持取消单场或整组未来未开始的场次。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "六周会议中有两次冲突时，预览列出具体日期，确认后只创建四次",
+            "取消单场不会释放同组其他场次的占用"
+          ]
+        },
+        {
+          "id": "R04",
+          "kind": "functional",
+          "text": "大型会议室和带外部访客的预约须经行政审批。待审批请求暂占时段，拒绝或超时后释放。审批通过前不得下发访客权限。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "行政可批准或拒绝申请，并留下处理记录",
+            "超过 30 分钟未审批的请求自动释放时段",
+            "重复审批不会重复下发访客权限"
+          ]
+        },
+        {
+          "id": "R05",
+          "kind": "functional",
+          "text": "预约通过后同步访客权限。改期时更新权限有效期，取消时撤销权限。同步失败时自动重试并在工作台展示状态。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "外部服务超时后可重试，同一访客不会被重复授权",
+            "预约取消后，即使此前的授权重试延迟返回，系统也不会恢复过期权限",
+            "多次重试失败时，运维能看到失败原因并手动重试"
+          ]
+        },
+        {
+          "id": "R06",
+          "kind": "functional",
+          "text": "向发起人发送预约确认、改期、取消和会前提醒。通知失败可以补发，旧版本的会前提醒不得在改期后继续发送。",
+          "priority": "should",
+          "acceptance_criteria": [
+            "改期后只按新时间发送会前提醒",
+            "通知服务故障期间，成功预约仍可在工作台查询"
+          ]
+        },
+        {
+          "id": "R07",
+          "kind": "nonfunctional",
+          "text": "按角色限制数据访问。员工仅管理自己的预约，前台仅查看所在园区当天的访客核验信息。审批、改期、取消和权限下发均需记录操作者与时间。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "普通员工直接调用接口也无法读取其他人的访客证件信息",
+            "前台无法查询其他园区的访客名单",
+            "管理员可按预约 ID 查询完整处理记录"
+          ]
+        },
+        {
+          "id": "R08",
+          "kind": "functional",
+          "text": "行政可临时停用会议室，查看受影响的未来预约并通知发起人。系统提供容量和设备相近的候选房间，由发起人确认改期。",
+          "priority": "should",
+          "acceptance_criteria": [
+            "停用后立即阻止新预约",
+            "受影响清单只包含与停用时段重叠的未来预约",
+            "选择替代房间时重新校验其可用性"
+          ]
+        }
+      ],
+      "technical_constraints": [
+        "现有单点登录和访客门禁通过内部接口接入，开发和验收环境须提供可模拟超时与失败的替身",
+        "预约的最终占用结果由服务端保证，不能依赖前端查询结果",
+        "访客同步和通知通过后台任务处理，支持幂等重试"
+      ],
+      "development_constraints": [
+        "第一阶段在一个园区试点，数据模型必须支持多个园区",
+        "访客接口文档与预约功能可并行开发，集成前需定义请求、响应和错误契约",
+        "禁止在日志和演示数据中使用真实证件号码"
+      ],
+      "delivery_requirements": [
+        "交付员工预约界面、行政审批界面和前台访客核验界面",
+        "交付预约、审批和访客同步接口说明，以及部署和故障恢复手册",
+        "提供可复现的演示数据，覆盖并发冲突、审批超时及访客同步重试"
+      ],
+      "acceptance_criteria": [
+        "现场演示两名员工同时预约同一房间，只有一笔成功",
+        "现场演示带访客的预约审批通过、改期、取消及权限撤销",
+        "模拟门禁服务超时，确认任务可重试且不会重复授权",
+        "使用员工、行政、前台三个角色验证数据访问和审计记录"
+      ],
+      "supplemental_text": "试点阶段不涉及支付和会议室硬件控制。门禁供应商的错误码和限流细节待接口联调确认。",
+      "confirmed_assumptions": [
+        "园区、房间容量、设备清单和员工所属组织由现有系统提供",
+        "试点园区接受待审批预约暂占时段 30 分钟",
+        "重复会议首期仅支持按周重复"
+      ]
+    },
+    "hash": "66912432ab4f35b338e2b8c06a582722bd920a796879974195206f3ceae60691",
+    "created_at": "2026-12-05T10:15:28Z"
+  },
+  "baseline": {
+    "elapsed_seconds": 16.094,
+    "run": {
+      "id": "86318bf3-fc02-42ba-bd4a-1301c88a7469",
+      "spec_revision_id": "d2d75a45-80cb-4305-b175-eff2e7ca8e1a",
+      "mode": "REAL",
+      "status": "SUCCEEDED",
+      "config_snapshot": {
+        "model": "deepseek-flash",
+        "granularity": "standard",
+        "planning_constraints": [],
+        "policy": null
+      },
+      "attempt_count": 1,
+      "fixture_id": null,
+      "usage": {
+        "prompt_tokens": 3009,
+        "completion_tokens": 3896,
+        "total_tokens": 6905
+      },
+      "error": null,
+      "proposal": {
+        "schema_version": "1.0",
+        "tasks": [
+          {
+            "task_id": "T01",
+            "name": "多园区数据模型与房间检索服务",
+            "description": "设计并实现支持多园区、房间容量、设备清单、时区与停用状态的数据模型；实现按园区、时间、容量、设备筛选可用房间的服务端接口，按房间所在园区时区计算占用时段，排除停用房间与已占用时段。",
+            "category": "backend",
+            "stage": "foundation",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [],
+            "inputs": [],
+            "deliverables": [
+              {
+                "id": "schema",
+                "text": "多园区会议室与占用数据模型（含房间、园区时区、容量、设备、停用状态）"
+              },
+              {
+                "id": "search_api",
+                "text": "房间可用性检索接口及说明"
+              }
+            ],
+            "acceptance_criteria": [
+              "按园区、时间、容量、设备组合筛选，返回结果只含满足全部条件的房间",
+              "停用房间不出现在检索结果中",
+              "同一房间时段在不同时区终端查询时返回同一实际占用时段"
+            ],
+            "source_requirement_ids": [
+              "R01"
+            ],
+            "rationale": "房间检索是预约流程入口，且多园区与多时区约束需在数据模型层先落地。",
+            "assumptions": [
+              {
+                "id": "A01",
+                "text": "设备清单与容量由现有系统接口提供，试点阶段不新增设备维护界面",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 40.0,
+              "basis": "数据模型设计、接口实现与多时区用例测试估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T02",
+            "name": "预约创建、改期与取消及并发冲突控制",
+            "description": "实现预约创建、改期和取消的服务端逻辑，包括并发抢占时保证同一房间重叠时段最多一笔有效占用、请求幂等去重、改期失败时保留原预约。最终占用结果由服务端判定。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "schema"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "booking_api",
+                "text": "预约创建、改期、取消接口与幂等处理逻辑"
+              },
+              {
+                "id": "conflict_evidence",
+                "text": "并发冲突与重复提交场景的自动化测试报告"
+              }
+            ],
+            "acceptance_criteria": [
+              "两个并发请求抢同一房间重叠时段时，仅一个成功，另一返回冲突",
+              "相同幂等键重复提交不产生第二笔预约",
+              "改期因冲突失败后，原预约房间和时间保持不变",
+              "应用层校验不依赖前端查询结果作为占用依据"
+            ],
+            "source_requirement_ids": [
+              "R02"
+            ],
+            "rationale": "核心预约写入与并发一致性是所有后续审批、同步功能的基础。",
+            "assumptions": [
+              {
+                "id": "A02",
+                "text": "试点园区占用冲突采用数据库层唯一约束或行锁实现，不引入分布式锁",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 32.0,
+              "max_hours": 56.0,
+              "basis": "接口实现、并发控制与冲突用例压测估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T03",
+            "name": "每周重复会议冲突预览与场次管理",
+            "description": "实现按周重复会议：提交前逐次计算并列出冲突日期，员工确认跳过冲突后创建其余场次；支持取消单场或整组未来未开始场次，取消单场不影响同组其他场次。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "recurrence_api",
+                "text": "每周重复会议的冲突预览、跳过确认与场次取消接口"
+              }
+            ],
+            "acceptance_criteria": [
+              "六周中两次冲突时，预览接口列出具体冲突日期",
+              "确认跳过冲突后只创建四个场次",
+              "取消单场后同组其他场次占用保持不变"
+            ],
+            "source_requirement_ids": [
+              "R03"
+            ],
+            "rationale": "重复会议是对基础预约能力的扩展，依赖单场写入与冲突判定逻辑。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 28.0,
+              "basis": "重复规则展开、冲突预览与取消逻辑估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T04",
+            "name": "行政审批流程与待审批时段暂占",
+            "description": "实现大型会议室及带外部访客预约的行政审批：待审批请求暂占时段 30 分钟，超时自动释放，行政可批准或拒绝并留下处理记录；重复审批不产生重复消息或权限动作；审批通过前不得触发访客权限下发。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "approval_api",
+                "text": "行政审批接口（批准、拒绝、超时自动释放）"
+              },
+              {
+                "id": "approval_rules",
+                "text": "需审批场景判定规则及处理记录模型"
+              }
+            ],
+            "acceptance_criteria": [
+              "待审批预约暂占时段，超过 30 分钟未审批自动释放",
+              "批准与拒绝均留下含操作者与时间的处理记录",
+              "同一审批重复提交不产生重复处理记录或重复权限动作",
+              "未审批通过的预约不触发访客权限下发"
+            ],
+            "source_requirement_ids": [
+              "R04"
+            ],
+            "rationale": "审批是访客权限下发的前置门禁，须在同步功能前完成契约与状态流转。",
+            "assumptions": [
+              {
+                "id": "A03",
+                "text": "超时释放由定时任务扫描，允许分钟级延迟",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 40.0,
+              "basis": "审批状态机、超时任务与幂等处理估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T05",
+            "name": "访客权限同步与后台幂等重试工作台",
+            "description": "实现预约通过后访客权限同步、改期更新有效期、取消撤销权限；同步失败自动幂等重试，并在运维工作台展示同步状态与失败原因，支持手动重试；延迟返回的过期授权不得恢复已撤销权限。",
+            "category": "backend",
+            "stage": "integration",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T04"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "visitor_sync",
+                "text": "访客权限同步后台任务与幂等重试机制"
+              },
+              {
+                "id": "ops_console_api",
+                "text": "同步状态、失败原因与手动重试接口"
+              }
+            ],
+            "acceptance_criteria": [
+              "门禁服务超时后自动重试，同一访客不出现重复授权",
+              "取消预约后，延迟返回的旧授权响应不会恢复过期权限",
+              "多次重试失败时运维可在工作台看到失败原因并手动触发重试"
+            ],
+            "source_requirement_ids": [
+              "R05"
+            ],
+            "rationale": "访客同步依赖审批通过状态，且需在门禁替身环境上验证超时与重试。",
+            "assumptions": [
+              {
+                "id": "A04",
+                "text": "门禁供应商错误码与限流细节联调后补充，试点期以可模拟失败的替身接口开发",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 28.0,
+              "max_hours": 48.0,
+              "basis": "同步任务、幂等键设计、重试与工作台接口估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T06",
+            "name": "预约与访客通知及会前提醒",
+            "description": "实现预约确认、改期、取消通知和会前提醒的发送，通知失败可补发；改期后旧版本会前提醒不得继续发送；通知服务故障期间预约仍可在工作台查询。",
+            "category": "backend",
+            "stage": "integration",
+            "priority": "medium",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "notification_service",
+                "text": "通知与会前提醒后台任务，含版本校验与补发机制"
+              }
+            ],
+            "acceptance_criteria": [
+              "改期后仅按新时间发送会前提醒",
+              "通知服务故障时预约记录仍可在工作台查询",
+              "通知发送失败后可手动或自动补发"
+            ],
+            "source_requirement_ids": [
+              "R06"
+            ],
+            "rationale": "通知是预约流程的旁路能力，可并行于审批和同步开发。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 28.0,
+              "basis": "通知任务与版本失效逻辑估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T07",
+            "name": "会议室临时停用与受影响预约处理",
+            "description": "实现行政临时停用会议室、生成受影响未来预约清单、通知发起人，并提供容量与设备相近的候选房间供发起人确认改期；停用立即阻止新预约，候选房间改期前重新校验可用性。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "medium",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T01",
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "search_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "room_disable_api",
+                "text": "房间停用、受影响预约查询与候选房间推荐接口"
+              }
+            ],
+            "acceptance_criteria": [
+              "停用后新预约立即被拒绝",
+              "受影响清单只包含与停用时段重叠的未来预约",
+              "发起人确认改期时重新校验候选房间，冲突则不完成改期"
+            ],
+            "source_requirement_ids": [
+              "R08"
+            ],
+            "rationale": "临时停用复用检索与预约能力，需在二者就绪后实现。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 28.0,
+              "basis": "停用流程、影响面计算与改期校验估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T08",
+            "name": "角色权限控制与操作审计",
+            "description": "实现员工、行政、前台、运维的角色数据访问限制与审计记录：员工仅管理自己的预约，前台仅查看本园区当天访客核验信息，管理员可按预约 ID 查询审批、改期、取消和权限下发的完整处理记录。",
+            "category": "cross_cutting",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T02",
+              "T04",
+              "T05"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T05",
+                "deliverable_id": "visitor_sync"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "rbac",
+                "text": "角色权限矩阵与接口级访问控制"
+              },
+              {
+                "id": "audit_log",
+                "text": "审批、改期、取消、权限下发的审计记录与按预约 ID 查询能力"
+              }
+            ],
+            "acceptance_criteria": [
+              "普通员工直接调用接口无法读取他人访客证件信息",
+              "前台无法查询其他园区访客名单",
+              "管理员可按预约 ID 获取包含操作者与时间的完整处理记录"
+            ],
+            "source_requirement_ids": [
+              "R07"
+            ],
+            "rationale": "权限与审计横跨预约、审批与同步，在各域接口定型后统一接入。",
+            "assumptions": [
+              {
+                "id": "A05",
+                "text": "角色与组织信息来自现有单点登录系统",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 40.0,
+              "basis": "权限矩阵实现、接口拦截与审计检索估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T09",
+            "name": "员工预约界面",
+            "description": "交付员工预约界面：按园区、时间、容量、设备筛选房间，创建、改期、取消预约，重复会议冲突预览与跳过确认，查看本人预约与通知。",
+            "category": "frontend",
+            "stage": "ui",
+            "priority": "high",
+            "assigned_role": "frontend_developer",
+            "dependencies": [
+              "T01",
+              "T02",
+              "T03"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "search_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T03",
+                "deliverable_id": "recurrence_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "employee_ui",
+                "text": "员工预约前端界面"
+              }
+            ],
+            "acceptance_criteria": [
+              "可完成筛选、预约、改期、取消的完整操作并正确展示冲突提示",
+              "重复会议冲突预览列出冲突日期并支持跳过确认",
+              "预约失败时界面保留原预约信息"
+            ],
+            "source_requirement_ids": [
+              "R01",
+              "R02",
+              "R03",
+              "R06"
+            ],
+            "rationale": "员工界面聚合检索、预约与重复会议能力，需在后端接口就绪后开发。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 32.0,
+              "max_hours": 56.0,
+              "basis": "多表单与冲突交互界面的实现和联调估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T10",
+            "name": "行政审批与前台访客核验界面",
+            "description": "交付行政审批界面（批准、拒绝、处理记录查看、受影响预约处理）和前台访客核验界面（本园区当天访客名单与核验状态），并按角色展示数据。",
+            "category": "frontend",
+            "stage": "ui",
+            "priority": "high",
+            "assigned_role": "frontend_developer",
+            "dependencies": [
+              "T04",
+              "T07",
+              "T08"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T07",
+                "deliverable_id": "room_disable_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T08",
+                "deliverable_id": "rbac"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "admin_ui",
+                "text": "行政审批与房间临时停用界面"
+              },
+              {
+                "id": "frontdesk_ui",
+                "text": "前台访客核验界面"
+              }
+            ],
+            "acceptance_criteria": [
+              "行政可批准、拒绝并查看处理记录",
+              "行政可停用房间并查看受影响预约与候选房间",
+              "前台仅能看到本园区当天访客核验信息"
+            ],
+            "source_requirement_ids": [
+              "R04",
+              "R07",
+              "R08"
+            ],
+            "rationale": "行政审批与前台界面依赖审批、停用与权限接口，统一交付便于角色验收。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 28.0,
+              "max_hours": 48.0,
+              "basis": "双角色界面实现与权限联调估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T11",
+            "name": "接口契约文档、部署与故障恢复手册",
+            "description": "编写预约、审批和访客同步接口说明（含请求、响应、错误契约与门禁替身模拟规则），以及部署与故障恢复手册，覆盖同步重试、通知补发与故障排查步骤。",
+            "category": "documentation",
+            "stage": "release",
+            "priority": "medium",
+            "assigned_role": "technical_writer",
+            "dependencies": [
+              "T05",
+              "T06",
+              "T08"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T05",
+                "deliverable_id": "visitor_sync"
+              },
+              {
+                "kind": "task",
+                "task_id": "T06",
+                "deliverable_id": "notification_service"
+              },
+              {
+                "kind": "task",
+                "task_id": "T08",
+                "deliverable_id": "audit_log"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "api_doc",
+                "text": "预约、审批、访客同步接口说明与错误契约"
+              },
+              {
+                "id": "ops_manual",
+                "text": "部署与故障恢复手册"
+              }
+            ],
+            "acceptance_criteria": [
+              "接口文档覆盖访客同步请求、响应与错误码，可据此实现替身接口",
+              "手册包含同步重试、通知补发与审计排查的操作步骤",
+              "文档中不含真实证件号码示例"
+            ],
+            "source_requirement_ids": [
+              "R05",
+              "R06",
+              "R07"
+            ],
+            "rationale": "访客对接需先定契约；部署与恢复手册支撑试点上线与运维验收。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "接口整理与运维手册编写估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T12",
+            "name": "可复现演示数据与端到端验收场景",
+            "description": "准备覆盖并发冲突、审批超时、访客同步重试、改期后权限更新与撤销、角色访问控制的演示数据集与端到端演示脚本，确保演示数据不含真实证件号码。",
+            "category": "qa",
+            "stage": "release",
+            "priority": "high",
+            "assigned_role": "qa_engineer",
+            "dependencies": [
+              "T05",
+              "T08",
+              "T09",
+              "T10"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T05",
+                "deliverable_id": "visitor_sync"
+              },
+              {
+                "kind": "task",
+                "task_id": "T08",
+                "deliverable_id": "audit_log"
+              },
+              {
+                "kind": "task",
+                "task_id": "T09",
+                "deliverable_id": "employee_ui"
+              },
+              {
+                "kind": "task",
+                "task_id": "T10",
+                "deliverable_id": "frontdesk_ui"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "demo_dataset",
+                "text": "覆盖关键场景的可复现演示数据（合成证件号码）"
+              },
+              {
+                "id": "e2e_script",
+                "text": "端到端验收演示脚本"
+              }
+            ],
+            "acceptance_criteria": [
+              "演示可重现两名员工同时预约同一房间仅一笔成功",
+              "演示可重现审批通过、改期、取消与权限撤销全流程",
+              "门禁替身超时场景下任务可重试且不重复授权",
+              "员工、行政、前台三角色数据访问与审计记录符合权限限制"
+            ],
+            "source_requirement_ids": [
+              "R02",
+              "R04",
+              "R05",
+              "R07"
+            ],
+            "rationale": "验收标准要求现场演示，需要可复现数据与脚本支撑。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 20.0,
+              "max_hours": 32.0,
+              "basis": "场景数据构造与端到端脚本编写估算",
+              "is_estimate": true
+            }
+          }
+        ],
+        "blocking_questions": []
+      },
+      "validation_report": {
+        "valid": true,
+        "errors": [],
+        "warnings": [],
+        "coverage": {
+          "covered_ids": [
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08"
+          ],
+          "uncovered_ids": []
+        },
+        "rules_version": "1.0",
+        "input_hash": "5a94b540beceea6951447acaf79efdae3ad87046794eafb4ef79440a75068a4e"
+      },
+      "created_at": "2026-12-05T10:15:28Z",
+      "started_at": null,
+      "finished_at": null
+    },
+    "review": {
+      "structure_status": "PASS",
+      "task_count": 12,
+      "task_ids": [
+        "T01",
+        "T02",
+        "T03",
+        "T04",
+        "T05",
+        "T06",
+        "T07",
+        "T08",
+        "T09",
+        "T10",
+        "T11",
+        "T12"
+      ],
+      "attempt_count": 1,
+      "usage": {
+        "prompt_tokens": 3009,
+        "completion_tokens": 3896,
+        "total_tokens": 6905
+      },
+      "validation_report": {
+        "valid": true,
+        "errors": [],
+        "warnings": [],
+        "coverage": {
+          "covered_ids": [
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08"
+          ],
+          "uncovered_ids": []
+        },
+        "rules_version": "1.0",
+        "input_hash": "5a94b540beceea6951447acaf79efdae3ad87046794eafb4ef79440a75068a4e"
+      },
+      "proposal": {
+        "schema_version": "1.0",
+        "tasks": [
+          {
+            "task_id": "T01",
+            "name": "多园区数据模型与房间检索服务",
+            "description": "设计并实现支持多园区、房间容量、设备清单、时区与停用状态的数据模型；实现按园区、时间、容量、设备筛选可用房间的服务端接口，按房间所在园区时区计算占用时段，排除停用房间与已占用时段。",
+            "category": "backend",
+            "stage": "foundation",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [],
+            "inputs": [],
+            "deliverables": [
+              {
+                "id": "schema",
+                "text": "多园区会议室与占用数据模型（含房间、园区时区、容量、设备、停用状态）"
+              },
+              {
+                "id": "search_api",
+                "text": "房间可用性检索接口及说明"
+              }
+            ],
+            "acceptance_criteria": [
+              "按园区、时间、容量、设备组合筛选，返回结果只含满足全部条件的房间",
+              "停用房间不出现在检索结果中",
+              "同一房间时段在不同时区终端查询时返回同一实际占用时段"
+            ],
+            "source_requirement_ids": [
+              "R01"
+            ],
+            "rationale": "房间检索是预约流程入口，且多园区与多时区约束需在数据模型层先落地。",
+            "assumptions": [
+              {
+                "id": "A01",
+                "text": "设备清单与容量由现有系统接口提供，试点阶段不新增设备维护界面",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 40.0,
+              "basis": "数据模型设计、接口实现与多时区用例测试估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T02",
+            "name": "预约创建、改期与取消及并发冲突控制",
+            "description": "实现预约创建、改期和取消的服务端逻辑，包括并发抢占时保证同一房间重叠时段最多一笔有效占用、请求幂等去重、改期失败时保留原预约。最终占用结果由服务端判定。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "schema"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "booking_api",
+                "text": "预约创建、改期、取消接口与幂等处理逻辑"
+              },
+              {
+                "id": "conflict_evidence",
+                "text": "并发冲突与重复提交场景的自动化测试报告"
+              }
+            ],
+            "acceptance_criteria": [
+              "两个并发请求抢同一房间重叠时段时，仅一个成功，另一返回冲突",
+              "相同幂等键重复提交不产生第二笔预约",
+              "改期因冲突失败后，原预约房间和时间保持不变",
+              "应用层校验不依赖前端查询结果作为占用依据"
+            ],
+            "source_requirement_ids": [
+              "R02"
+            ],
+            "rationale": "核心预约写入与并发一致性是所有后续审批、同步功能的基础。",
+            "assumptions": [
+              {
+                "id": "A02",
+                "text": "试点园区占用冲突采用数据库层唯一约束或行锁实现，不引入分布式锁",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 32.0,
+              "max_hours": 56.0,
+              "basis": "接口实现、并发控制与冲突用例压测估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T03",
+            "name": "每周重复会议冲突预览与场次管理",
+            "description": "实现按周重复会议：提交前逐次计算并列出冲突日期，员工确认跳过冲突后创建其余场次；支持取消单场或整组未来未开始场次，取消单场不影响同组其他场次。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "recurrence_api",
+                "text": "每周重复会议的冲突预览、跳过确认与场次取消接口"
+              }
+            ],
+            "acceptance_criteria": [
+              "六周中两次冲突时，预览接口列出具体冲突日期",
+              "确认跳过冲突后只创建四个场次",
+              "取消单场后同组其他场次占用保持不变"
+            ],
+            "source_requirement_ids": [
+              "R03"
+            ],
+            "rationale": "重复会议是对基础预约能力的扩展，依赖单场写入与冲突判定逻辑。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 28.0,
+              "basis": "重复规则展开、冲突预览与取消逻辑估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T04",
+            "name": "行政审批流程与待审批时段暂占",
+            "description": "实现大型会议室及带外部访客预约的行政审批：待审批请求暂占时段 30 分钟，超时自动释放，行政可批准或拒绝并留下处理记录；重复审批不产生重复消息或权限动作；审批通过前不得触发访客权限下发。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "approval_api",
+                "text": "行政审批接口（批准、拒绝、超时自动释放）"
+              },
+              {
+                "id": "approval_rules",
+                "text": "需审批场景判定规则及处理记录模型"
+              }
+            ],
+            "acceptance_criteria": [
+              "待审批预约暂占时段，超过 30 分钟未审批自动释放",
+              "批准与拒绝均留下含操作者与时间的处理记录",
+              "同一审批重复提交不产生重复处理记录或重复权限动作",
+              "未审批通过的预约不触发访客权限下发"
+            ],
+            "source_requirement_ids": [
+              "R04"
+            ],
+            "rationale": "审批是访客权限下发的前置门禁，须在同步功能前完成契约与状态流转。",
+            "assumptions": [
+              {
+                "id": "A03",
+                "text": "超时释放由定时任务扫描，允许分钟级延迟",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 40.0,
+              "basis": "审批状态机、超时任务与幂等处理估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T05",
+            "name": "访客权限同步与后台幂等重试工作台",
+            "description": "实现预约通过后访客权限同步、改期更新有效期、取消撤销权限；同步失败自动幂等重试，并在运维工作台展示同步状态与失败原因，支持手动重试；延迟返回的过期授权不得恢复已撤销权限。",
+            "category": "backend",
+            "stage": "integration",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T04"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "visitor_sync",
+                "text": "访客权限同步后台任务与幂等重试机制"
+              },
+              {
+                "id": "ops_console_api",
+                "text": "同步状态、失败原因与手动重试接口"
+              }
+            ],
+            "acceptance_criteria": [
+              "门禁服务超时后自动重试，同一访客不出现重复授权",
+              "取消预约后，延迟返回的旧授权响应不会恢复过期权限",
+              "多次重试失败时运维可在工作台看到失败原因并手动触发重试"
+            ],
+            "source_requirement_ids": [
+              "R05"
+            ],
+            "rationale": "访客同步依赖审批通过状态，且需在门禁替身环境上验证超时与重试。",
+            "assumptions": [
+              {
+                "id": "A04",
+                "text": "门禁供应商错误码与限流细节联调后补充，试点期以可模拟失败的替身接口开发",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 28.0,
+              "max_hours": 48.0,
+              "basis": "同步任务、幂等键设计、重试与工作台接口估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T06",
+            "name": "预约与访客通知及会前提醒",
+            "description": "实现预约确认、改期、取消通知和会前提醒的发送，通知失败可补发；改期后旧版本会前提醒不得继续发送；通知服务故障期间预约仍可在工作台查询。",
+            "category": "backend",
+            "stage": "integration",
+            "priority": "medium",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "notification_service",
+                "text": "通知与会前提醒后台任务，含版本校验与补发机制"
+              }
+            ],
+            "acceptance_criteria": [
+              "改期后仅按新时间发送会前提醒",
+              "通知服务故障时预约记录仍可在工作台查询",
+              "通知发送失败后可手动或自动补发"
+            ],
+            "source_requirement_ids": [
+              "R06"
+            ],
+            "rationale": "通知是预约流程的旁路能力，可并行于审批和同步开发。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 28.0,
+              "basis": "通知任务与版本失效逻辑估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T07",
+            "name": "会议室临时停用与受影响预约处理",
+            "description": "实现行政临时停用会议室、生成受影响未来预约清单、通知发起人，并提供容量与设备相近的候选房间供发起人确认改期；停用立即阻止新预约，候选房间改期前重新校验可用性。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "medium",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T01",
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "search_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "room_disable_api",
+                "text": "房间停用、受影响预约查询与候选房间推荐接口"
+              }
+            ],
+            "acceptance_criteria": [
+              "停用后新预约立即被拒绝",
+              "受影响清单只包含与停用时段重叠的未来预约",
+              "发起人确认改期时重新校验候选房间，冲突则不完成改期"
+            ],
+            "source_requirement_ids": [
+              "R08"
+            ],
+            "rationale": "临时停用复用检索与预约能力，需在二者就绪后实现。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 28.0,
+              "basis": "停用流程、影响面计算与改期校验估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T08",
+            "name": "角色权限控制与操作审计",
+            "description": "实现员工、行政、前台、运维的角色数据访问限制与审计记录：员工仅管理自己的预约，前台仅查看本园区当天访客核验信息，管理员可按预约 ID 查询审批、改期、取消和权限下发的完整处理记录。",
+            "category": "cross_cutting",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_developer",
+            "dependencies": [
+              "T02",
+              "T04",
+              "T05"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T05",
+                "deliverable_id": "visitor_sync"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "rbac",
+                "text": "角色权限矩阵与接口级访问控制"
+              },
+              {
+                "id": "audit_log",
+                "text": "审批、改期、取消、权限下发的审计记录与按预约 ID 查询能力"
+              }
+            ],
+            "acceptance_criteria": [
+              "普通员工直接调用接口无法读取他人访客证件信息",
+              "前台无法查询其他园区访客名单",
+              "管理员可按预约 ID 获取包含操作者与时间的完整处理记录"
+            ],
+            "source_requirement_ids": [
+              "R07"
+            ],
+            "rationale": "权限与审计横跨预约、审批与同步，在各域接口定型后统一接入。",
+            "assumptions": [
+              {
+                "id": "A05",
+                "text": "角色与组织信息来自现有单点登录系统",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 40.0,
+              "basis": "权限矩阵实现、接口拦截与审计检索估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T09",
+            "name": "员工预约界面",
+            "description": "交付员工预约界面：按园区、时间、容量、设备筛选房间，创建、改期、取消预约，重复会议冲突预览与跳过确认，查看本人预约与通知。",
+            "category": "frontend",
+            "stage": "ui",
+            "priority": "high",
+            "assigned_role": "frontend_developer",
+            "dependencies": [
+              "T01",
+              "T02",
+              "T03"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "search_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T03",
+                "deliverable_id": "recurrence_api"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "employee_ui",
+                "text": "员工预约前端界面"
+              }
+            ],
+            "acceptance_criteria": [
+              "可完成筛选、预约、改期、取消的完整操作并正确展示冲突提示",
+              "重复会议冲突预览列出冲突日期并支持跳过确认",
+              "预约失败时界面保留原预约信息"
+            ],
+            "source_requirement_ids": [
+              "R01",
+              "R02",
+              "R03",
+              "R06"
+            ],
+            "rationale": "员工界面聚合检索、预约与重复会议能力，需在后端接口就绪后开发。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 32.0,
+              "max_hours": 56.0,
+              "basis": "多表单与冲突交互界面的实现和联调估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T10",
+            "name": "行政审批与前台访客核验界面",
+            "description": "交付行政审批界面（批准、拒绝、处理记录查看、受影响预约处理）和前台访客核验界面（本园区当天访客名单与核验状态），并按角色展示数据。",
+            "category": "frontend",
+            "stage": "ui",
+            "priority": "high",
+            "assigned_role": "frontend_developer",
+            "dependencies": [
+              "T04",
+              "T07",
+              "T08"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T07",
+                "deliverable_id": "room_disable_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T08",
+                "deliverable_id": "rbac"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "admin_ui",
+                "text": "行政审批与房间临时停用界面"
+              },
+              {
+                "id": "frontdesk_ui",
+                "text": "前台访客核验界面"
+              }
+            ],
+            "acceptance_criteria": [
+              "行政可批准、拒绝并查看处理记录",
+              "行政可停用房间并查看受影响预约与候选房间",
+              "前台仅能看到本园区当天访客核验信息"
+            ],
+            "source_requirement_ids": [
+              "R04",
+              "R07",
+              "R08"
+            ],
+            "rationale": "行政审批与前台界面依赖审批、停用与权限接口，统一交付便于角色验收。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 28.0,
+              "max_hours": 48.0,
+              "basis": "双角色界面实现与权限联调估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T11",
+            "name": "接口契约文档、部署与故障恢复手册",
+            "description": "编写预约、审批和访客同步接口说明（含请求、响应、错误契约与门禁替身模拟规则），以及部署与故障恢复手册，覆盖同步重试、通知补发与故障排查步骤。",
+            "category": "documentation",
+            "stage": "release",
+            "priority": "medium",
+            "assigned_role": "technical_writer",
+            "dependencies": [
+              "T05",
+              "T06",
+              "T08"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T05",
+                "deliverable_id": "visitor_sync"
+              },
+              {
+                "kind": "task",
+                "task_id": "T06",
+                "deliverable_id": "notification_service"
+              },
+              {
+                "kind": "task",
+                "task_id": "T08",
+                "deliverable_id": "audit_log"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "api_doc",
+                "text": "预约、审批、访客同步接口说明与错误契约"
+              },
+              {
+                "id": "ops_manual",
+                "text": "部署与故障恢复手册"
+              }
+            ],
+            "acceptance_criteria": [
+              "接口文档覆盖访客同步请求、响应与错误码，可据此实现替身接口",
+              "手册包含同步重试、通知补发与审计排查的操作步骤",
+              "文档中不含真实证件号码示例"
+            ],
+            "source_requirement_ids": [
+              "R05",
+              "R06",
+              "R07"
+            ],
+            "rationale": "访客对接需先定契约；部署与恢复手册支撑试点上线与运维验收。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "接口整理与运维手册编写估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T12",
+            "name": "可复现演示数据与端到端验收场景",
+            "description": "准备覆盖并发冲突、审批超时、访客同步重试、改期后权限更新与撤销、角色访问控制的演示数据集与端到端演示脚本，确保演示数据不含真实证件号码。",
+            "category": "qa",
+            "stage": "release",
+            "priority": "high",
+            "assigned_role": "qa_engineer",
+            "dependencies": [
+              "T05",
+              "T08",
+              "T09",
+              "T10"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T05",
+                "deliverable_id": "visitor_sync"
+              },
+              {
+                "kind": "task",
+                "task_id": "T08",
+                "deliverable_id": "audit_log"
+              },
+              {
+                "kind": "task",
+                "task_id": "T09",
+                "deliverable_id": "employee_ui"
+              },
+              {
+                "kind": "task",
+                "task_id": "T10",
+                "deliverable_id": "frontdesk_ui"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "demo_dataset",
+                "text": "覆盖关键场景的可复现演示数据（合成证件号码）"
+              },
+              {
+                "id": "e2e_script",
+                "text": "端到端验收演示脚本"
+              }
+            ],
+            "acceptance_criteria": [
+              "演示可重现两名员工同时预约同一房间仅一笔成功",
+              "演示可重现审批通过、改期、取消与权限撤销全流程",
+              "门禁替身超时场景下任务可重试且不重复授权",
+              "员工、行政、前台三角色数据访问与审计记录符合权限限制"
+            ],
+            "source_requirement_ids": [
+              "R02",
+              "R04",
+              "R05",
+              "R07"
+            ],
+            "rationale": "验收标准要求现场演示，需要可复现数据与脚本支撑。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 20.0,
+              "max_hours": 32.0,
+              "basis": "场景数据构造与端到端脚本编写估算",
+              "is_estimate": true
+            }
+          }
+        ],
+        "blocking_questions": []
+      },
+      "requirement_mapping": [
+        {
+          "requirement_id": "R01",
+          "priority": "must",
+          "text": "员工可按园区、时间、容量和设备筛选会议室。系统按房间所在园区的时区展示可用时间，并排除停用房间及已占用时段。",
+          "tasks": [
+            {
+              "task_id": "T01",
+              "name": "多园区数据模型与房间检索服务",
+              "deliverables": [
+                {
+                  "id": "schema",
+                  "text": "多园区会议室与占用数据模型（含房间、园区时区、容量、设备、停用状态）"
+                },
+                {
+                  "id": "search_api",
+                  "text": "房间可用性检索接口及说明"
+                }
+              ],
+              "acceptance_criteria": [
+                "按园区、时间、容量、设备组合筛选，返回结果只含满足全部条件的房间",
+                "停用房间不出现在检索结果中",
+                "同一房间时段在不同时区终端查询时返回同一实际占用时段"
+              ]
+            },
+            {
+              "task_id": "T09",
+              "name": "员工预约界面",
+              "deliverables": [
+                {
+                  "id": "employee_ui",
+                  "text": "员工预约前端界面"
+                }
+              ],
+              "acceptance_criteria": [
+                "可完成筛选、预约、改期、取消的完整操作并正确展示冲突提示",
+                "重复会议冲突预览列出冲突日期并支持跳过确认",
+                "预约失败时界面保留原预约信息"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R02",
+          "priority": "must",
+          "text": "支持创建、改期和取消预约。服务端处理并发抢占与重复提交。改期失败时保留原预约。",
+          "tasks": [
+            {
+              "task_id": "T02",
+              "name": "预约创建、改期与取消及并发冲突控制",
+              "deliverables": [
+                {
+                  "id": "booking_api",
+                  "text": "预约创建、改期、取消接口与幂等处理逻辑"
+                },
+                {
+                  "id": "conflict_evidence",
+                  "text": "并发冲突与重复提交场景的自动化测试报告"
+                }
+              ],
+              "acceptance_criteria": [
+                "两个并发请求抢同一房间重叠时段时，仅一个成功，另一返回冲突",
+                "相同幂等键重复提交不产生第二笔预约",
+                "改期因冲突失败后，原预约房间和时间保持不变",
+                "应用层校验不依赖前端查询结果作为占用依据"
+              ]
+            },
+            {
+              "task_id": "T09",
+              "name": "员工预约界面",
+              "deliverables": [
+                {
+                  "id": "employee_ui",
+                  "text": "员工预约前端界面"
+                }
+              ],
+              "acceptance_criteria": [
+                "可完成筛选、预约、改期、取消的完整操作并正确展示冲突提示",
+                "重复会议冲突预览列出冲突日期并支持跳过确认",
+                "预约失败时界面保留原预约信息"
+              ]
+            },
+            {
+              "task_id": "T12",
+              "name": "可复现演示数据与端到端验收场景",
+              "deliverables": [
+                {
+                  "id": "demo_dataset",
+                  "text": "覆盖关键场景的可复现演示数据（合成证件号码）"
+                },
+                {
+                  "id": "e2e_script",
+                  "text": "端到端验收演示脚本"
+                }
+              ],
+              "acceptance_criteria": [
+                "演示可重现两名员工同时预约同一房间仅一笔成功",
+                "演示可重现审批通过、改期、取消与权限撤销全流程",
+                "门禁替身超时场景下任务可重试且不重复授权",
+                "员工、行政、前台三角色数据访问与审计记录符合权限限制"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R03",
+          "priority": "must",
+          "text": "支持每周重复会议。提交前逐次列出冲突，员工可确认跳过冲突日期并创建其余场次。支持取消单场或整组未来未开始的场次。",
+          "tasks": [
+            {
+              "task_id": "T03",
+              "name": "每周重复会议冲突预览与场次管理",
+              "deliverables": [
+                {
+                  "id": "recurrence_api",
+                  "text": "每周重复会议的冲突预览、跳过确认与场次取消接口"
+                }
+              ],
+              "acceptance_criteria": [
+                "六周中两次冲突时，预览接口列出具体冲突日期",
+                "确认跳过冲突后只创建四个场次",
+                "取消单场后同组其他场次占用保持不变"
+              ]
+            },
+            {
+              "task_id": "T09",
+              "name": "员工预约界面",
+              "deliverables": [
+                {
+                  "id": "employee_ui",
+                  "text": "员工预约前端界面"
+                }
+              ],
+              "acceptance_criteria": [
+                "可完成筛选、预约、改期、取消的完整操作并正确展示冲突提示",
+                "重复会议冲突预览列出冲突日期并支持跳过确认",
+                "预约失败时界面保留原预约信息"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R04",
+          "priority": "must",
+          "text": "大型会议室和带外部访客的预约须经行政审批。待审批请求暂占时段，拒绝或超时后释放。审批通过前不得下发访客权限。",
+          "tasks": [
+            {
+              "task_id": "T04",
+              "name": "行政审批流程与待审批时段暂占",
+              "deliverables": [
+                {
+                  "id": "approval_api",
+                  "text": "行政审批接口（批准、拒绝、超时自动释放）"
+                },
+                {
+                  "id": "approval_rules",
+                  "text": "需审批场景判定规则及处理记录模型"
+                }
+              ],
+              "acceptance_criteria": [
+                "待审批预约暂占时段，超过 30 分钟未审批自动释放",
+                "批准与拒绝均留下含操作者与时间的处理记录",
+                "同一审批重复提交不产生重复处理记录或重复权限动作",
+                "未审批通过的预约不触发访客权限下发"
+              ]
+            },
+            {
+              "task_id": "T10",
+              "name": "行政审批与前台访客核验界面",
+              "deliverables": [
+                {
+                  "id": "admin_ui",
+                  "text": "行政审批与房间临时停用界面"
+                },
+                {
+                  "id": "frontdesk_ui",
+                  "text": "前台访客核验界面"
+                }
+              ],
+              "acceptance_criteria": [
+                "行政可批准、拒绝并查看处理记录",
+                "行政可停用房间并查看受影响预约与候选房间",
+                "前台仅能看到本园区当天访客核验信息"
+              ]
+            },
+            {
+              "task_id": "T12",
+              "name": "可复现演示数据与端到端验收场景",
+              "deliverables": [
+                {
+                  "id": "demo_dataset",
+                  "text": "覆盖关键场景的可复现演示数据（合成证件号码）"
+                },
+                {
+                  "id": "e2e_script",
+                  "text": "端到端验收演示脚本"
+                }
+              ],
+              "acceptance_criteria": [
+                "演示可重现两名员工同时预约同一房间仅一笔成功",
+                "演示可重现审批通过、改期、取消与权限撤销全流程",
+                "门禁替身超时场景下任务可重试且不重复授权",
+                "员工、行政、前台三角色数据访问与审计记录符合权限限制"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R05",
+          "priority": "must",
+          "text": "预约通过后同步访客权限。改期时更新权限有效期，取消时撤销权限。同步失败时自动重试并在工作台展示状态。",
+          "tasks": [
+            {
+              "task_id": "T05",
+              "name": "访客权限同步与后台幂等重试工作台",
+              "deliverables": [
+                {
+                  "id": "visitor_sync",
+                  "text": "访客权限同步后台任务与幂等重试机制"
+                },
+                {
+                  "id": "ops_console_api",
+                  "text": "同步状态、失败原因与手动重试接口"
+                }
+              ],
+              "acceptance_criteria": [
+                "门禁服务超时后自动重试，同一访客不出现重复授权",
+                "取消预约后，延迟返回的旧授权响应不会恢复过期权限",
+                "多次重试失败时运维可在工作台看到失败原因并手动触发重试"
+              ]
+            },
+            {
+              "task_id": "T11",
+              "name": "接口契约文档、部署与故障恢复手册",
+              "deliverables": [
+                {
+                  "id": "api_doc",
+                  "text": "预约、审批、访客同步接口说明与错误契约"
+                },
+                {
+                  "id": "ops_manual",
+                  "text": "部署与故障恢复手册"
+                }
+              ],
+              "acceptance_criteria": [
+                "接口文档覆盖访客同步请求、响应与错误码，可据此实现替身接口",
+                "手册包含同步重试、通知补发与审计排查的操作步骤",
+                "文档中不含真实证件号码示例"
+              ]
+            },
+            {
+              "task_id": "T12",
+              "name": "可复现演示数据与端到端验收场景",
+              "deliverables": [
+                {
+                  "id": "demo_dataset",
+                  "text": "覆盖关键场景的可复现演示数据（合成证件号码）"
+                },
+                {
+                  "id": "e2e_script",
+                  "text": "端到端验收演示脚本"
+                }
+              ],
+              "acceptance_criteria": [
+                "演示可重现两名员工同时预约同一房间仅一笔成功",
+                "演示可重现审批通过、改期、取消与权限撤销全流程",
+                "门禁替身超时场景下任务可重试且不重复授权",
+                "员工、行政、前台三角色数据访问与审计记录符合权限限制"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R06",
+          "priority": "should",
+          "text": "向发起人发送预约确认、改期、取消和会前提醒。通知失败可以补发，旧版本的会前提醒不得在改期后继续发送。",
+          "tasks": [
+            {
+              "task_id": "T06",
+              "name": "预约与访客通知及会前提醒",
+              "deliverables": [
+                {
+                  "id": "notification_service",
+                  "text": "通知与会前提醒后台任务，含版本校验与补发机制"
+                }
+              ],
+              "acceptance_criteria": [
+                "改期后仅按新时间发送会前提醒",
+                "通知服务故障时预约记录仍可在工作台查询",
+                "通知发送失败后可手动或自动补发"
+              ]
+            },
+            {
+              "task_id": "T09",
+              "name": "员工预约界面",
+              "deliverables": [
+                {
+                  "id": "employee_ui",
+                  "text": "员工预约前端界面"
+                }
+              ],
+              "acceptance_criteria": [
+                "可完成筛选、预约、改期、取消的完整操作并正确展示冲突提示",
+                "重复会议冲突预览列出冲突日期并支持跳过确认",
+                "预约失败时界面保留原预约信息"
+              ]
+            },
+            {
+              "task_id": "T11",
+              "name": "接口契约文档、部署与故障恢复手册",
+              "deliverables": [
+                {
+                  "id": "api_doc",
+                  "text": "预约、审批、访客同步接口说明与错误契约"
+                },
+                {
+                  "id": "ops_manual",
+                  "text": "部署与故障恢复手册"
+                }
+              ],
+              "acceptance_criteria": [
+                "接口文档覆盖访客同步请求、响应与错误码，可据此实现替身接口",
+                "手册包含同步重试、通知补发与审计排查的操作步骤",
+                "文档中不含真实证件号码示例"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R07",
+          "priority": "must",
+          "text": "按角色限制数据访问。员工仅管理自己的预约，前台仅查看所在园区当天的访客核验信息。审批、改期、取消和权限下发均需记录操作者与时间。",
+          "tasks": [
+            {
+              "task_id": "T08",
+              "name": "角色权限控制与操作审计",
+              "deliverables": [
+                {
+                  "id": "rbac",
+                  "text": "角色权限矩阵与接口级访问控制"
+                },
+                {
+                  "id": "audit_log",
+                  "text": "审批、改期、取消、权限下发的审计记录与按预约 ID 查询能力"
+                }
+              ],
+              "acceptance_criteria": [
+                "普通员工直接调用接口无法读取他人访客证件信息",
+                "前台无法查询其他园区访客名单",
+                "管理员可按预约 ID 获取包含操作者与时间的完整处理记录"
+              ]
+            },
+            {
+              "task_id": "T10",
+              "name": "行政审批与前台访客核验界面",
+              "deliverables": [
+                {
+                  "id": "admin_ui",
+                  "text": "行政审批与房间临时停用界面"
+                },
+                {
+                  "id": "frontdesk_ui",
+                  "text": "前台访客核验界面"
+                }
+              ],
+              "acceptance_criteria": [
+                "行政可批准、拒绝并查看处理记录",
+                "行政可停用房间并查看受影响预约与候选房间",
+                "前台仅能看到本园区当天访客核验信息"
+              ]
+            },
+            {
+              "task_id": "T11",
+              "name": "接口契约文档、部署与故障恢复手册",
+              "deliverables": [
+                {
+                  "id": "api_doc",
+                  "text": "预约、审批、访客同步接口说明与错误契约"
+                },
+                {
+                  "id": "ops_manual",
+                  "text": "部署与故障恢复手册"
+                }
+              ],
+              "acceptance_criteria": [
+                "接口文档覆盖访客同步请求、响应与错误码，可据此实现替身接口",
+                "手册包含同步重试、通知补发与审计排查的操作步骤",
+                "文档中不含真实证件号码示例"
+              ]
+            },
+            {
+              "task_id": "T12",
+              "name": "可复现演示数据与端到端验收场景",
+              "deliverables": [
+                {
+                  "id": "demo_dataset",
+                  "text": "覆盖关键场景的可复现演示数据（合成证件号码）"
+                },
+                {
+                  "id": "e2e_script",
+                  "text": "端到端验收演示脚本"
+                }
+              ],
+              "acceptance_criteria": [
+                "演示可重现两名员工同时预约同一房间仅一笔成功",
+                "演示可重现审批通过、改期、取消与权限撤销全流程",
+                "门禁替身超时场景下任务可重试且不重复授权",
+                "员工、行政、前台三角色数据访问与审计记录符合权限限制"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R08",
+          "priority": "should",
+          "text": "行政可临时停用会议室，查看受影响的未来预约并通知发起人。系统提供容量和设备相近的候选房间，由发起人确认改期。",
+          "tasks": [
+            {
+              "task_id": "T07",
+              "name": "会议室临时停用与受影响预约处理",
+              "deliverables": [
+                {
+                  "id": "room_disable_api",
+                  "text": "房间停用、受影响预约查询与候选房间推荐接口"
+                }
+              ],
+              "acceptance_criteria": [
+                "停用后新预约立即被拒绝",
+                "受影响清单只包含与停用时段重叠的未来预约",
+                "发起人确认改期时重新校验候选房间，冲突则不完成改期"
+              ]
+            },
+            {
+              "task_id": "T10",
+              "name": "行政审批与前台访客核验界面",
+              "deliverables": [
+                {
+                  "id": "admin_ui",
+                  "text": "行政审批与房间临时停用界面"
+                },
+                {
+                  "id": "frontdesk_ui",
+                  "text": "前台访客核验界面"
+                }
+              ],
+              "acceptance_criteria": [
+                "行政可批准、拒绝并查看处理记录",
+                "行政可停用房间并查看受影响预约与候选房间",
+                "前台仅能看到本园区当天访客核验信息"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        }
+      ],
+      "human_review_status": "pending"
+    }
+  },
+  "a05_structural_review": "PASS",
+  "a05_human_review": "PENDING",
+  "variant_spec": {
+    "id": "d42e5af4-7bbb-4833-8069-9a29f5cf3ede",
+    "spec_id": "7bafce29-3f49-44e7-a48b-313ccab0d915",
+    "revision": 2,
+    "content": {
+      "schema_version": "1.0",
+      "product_name": "跨园区会议室预约与访客协同平台",
+      "background": "公司在三个园区设有共享会议室。员工目前通过聊天工具登记预约，前台则用独立表格维护访客名单，导致重复占用、临时改期未通知、访客通行权限未及时撤销等问题。首期先在一个园区试点，保留扩展到其他园区的能力。",
+      "goals": [
+        "让员工按时间、容量和设备查找可用会议室并完成预约",
+        "保证同一房间的重叠时段最多只有一笔有效占用",
+        "让行政、前台和员工看到与各自权限匹配的信息，并追踪异常处理"
+      ],
+      "target_users": [
+        "发起和管理会议的员工",
+        "负责特殊房间审批和临时停用的行政人员",
+        "核验访客名单的前台人员",
+        "处理同步故障和检查审计记录的运维人员"
+      ],
+      "requirements": [
+        {
+          "id": "R01",
+          "kind": "functional",
+          "text": "员工可按园区、时间、容量和设备筛选会议室。系统按房间所在园区的时区展示可用时间，并排除停用房间及已占用时段。验收变化：界面必须展示最近一次数据同步状态，并为失败提供可操作的恢复入口。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "停用房间不会出现在可预约结果中",
+            "同一预约在不同时区的终端上展示同一个实际占用时段",
+            "可以观察到同步状态，并能根据失败原因执行明确的重试或修正操作"
+          ]
+        },
+        {
+          "id": "R02",
+          "kind": "functional",
+          "text": "支持创建、改期和取消预约。服务端处理并发抢占与重复提交。改期失败时保留原预约。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "两个用户同时提交同一房间的重叠时段，只有一个用户成功占用",
+            "同一请求重复提交，不会生成第二笔预约",
+            "新时段冲突时，原预约的房间和时间保持不变"
+          ]
+        },
+        {
+          "id": "R03",
+          "kind": "functional",
+          "text": "支持每周重复会议。提交前逐次列出冲突，员工可确认跳过冲突日期并创建其余场次。支持取消单场或整组未来未开始的场次。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "六周会议中有两次冲突时，预览列出具体日期，确认后只创建四次",
+            "取消单场不会释放同组其他场次的占用"
+          ]
+        },
+        {
+          "id": "R04",
+          "kind": "functional",
+          "text": "大型会议室和带外部访客的预约须经行政审批。待审批请求暂占时段，拒绝或超时后释放。审批通过前不得下发访客权限。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "行政可批准或拒绝申请，并留下处理记录",
+            "超过 30 分钟未审批的请求自动释放时段",
+            "重复审批不会重复下发访客权限"
+          ]
+        },
+        {
+          "id": "R05",
+          "kind": "functional",
+          "text": "预约通过后同步访客权限。改期时更新权限有效期，取消时撤销权限。同步失败时自动重试并在工作台展示状态。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "外部服务超时后可重试，同一访客不会被重复授权",
+            "预约取消后，即使此前的授权重试延迟返回，系统也不会恢复过期权限",
+            "多次重试失败时，运维能看到失败原因并手动重试"
+          ]
+        },
+        {
+          "id": "R06",
+          "kind": "functional",
+          "text": "向发起人发送预约确认、改期、取消和会前提醒。通知失败可以补发，旧版本的会前提醒不得在改期后继续发送。",
+          "priority": "should",
+          "acceptance_criteria": [
+            "改期后只按新时间发送会前提醒",
+            "通知服务故障期间，成功预约仍可在工作台查询"
+          ]
+        },
+        {
+          "id": "R07",
+          "kind": "nonfunctional",
+          "text": "按角色限制数据访问。员工仅管理自己的预约，前台仅查看所在园区当天的访客核验信息。审批、改期、取消和权限下发均需记录操作者与时间。",
+          "priority": "must",
+          "acceptance_criteria": [
+            "普通员工直接调用接口也无法读取其他人的访客证件信息",
+            "前台无法查询其他园区的访客名单",
+            "管理员可按预约 ID 查询完整处理记录"
+          ]
+        },
+        {
+          "id": "R08",
+          "kind": "functional",
+          "text": "行政可临时停用会议室，查看受影响的未来预约并通知发起人。系统提供容量和设备相近的候选房间，由发起人确认改期。",
+          "priority": "should",
+          "acceptance_criteria": [
+            "停用后立即阻止新预约",
+            "受影响清单只包含与停用时段重叠的未来预约",
+            "选择替代房间时重新校验其可用性"
+          ]
+        }
+      ],
+      "technical_constraints": [
+        "现有单点登录和访客门禁通过内部接口接入，开发和验收环境须提供可模拟超时与失败的替身",
+        "预约的最终占用结果由服务端保证，不能依赖前端查询结果",
+        "访客同步和通知通过后台任务处理，支持幂等重试"
+      ],
+      "development_constraints": [
+        "第一阶段在一个园区试点，数据模型必须支持多个园区",
+        "访客接口文档与预约功能可并行开发，集成前需定义请求、响应和错误契约",
+        "禁止在日志和演示数据中使用真实证件号码"
+      ],
+      "delivery_requirements": [
+        "交付员工预约界面、行政审批界面和前台访客核验界面",
+        "交付预约、审批和访客同步接口说明，以及部署和故障恢复手册",
+        "提供可复现的演示数据，覆盖并发冲突、审批超时及访客同步重试"
+      ],
+      "acceptance_criteria": [
+        "现场演示两名员工同时预约同一房间，只有一笔成功",
+        "现场演示带访客的预约审批通过、改期、取消及权限撤销",
+        "模拟门禁服务超时，确认任务可重试且不会重复授权",
+        "使用员工、行政、前台三个角色验证数据访问和审计记录"
+      ],
+      "supplemental_text": "试点阶段不涉及支付和会议室硬件控制。门禁供应商的错误码和限流细节待接口联调确认。",
+      "confirmed_assumptions": [
+        "园区、房间容量、设备清单和员工所属组织由现有系统提供",
+        "试点园区接受待审批预约暂占时段 30 分钟",
+        "重复会议首期仅支持按周重复"
+      ]
+    },
+    "hash": "a4d8be4d88f25febaaa518d925863a83d9d4dfa334fe7672eff1d3bcfaa2e78c",
+    "created_at": "2026-12-05T10:15:44Z"
+  },
+  "changed_requirement_id": "R01",
+  "requirement_variation": {
+    "elapsed_seconds": 14.136,
+    "run": {
+      "id": "9327eb30-0c31-464d-8aea-032525c0e54c",
+      "spec_revision_id": "d42e5af4-7bbb-4833-8069-9a29f5cf3ede",
+      "mode": "REAL",
+      "status": "NEEDS_INPUT",
+      "config_snapshot": {
+        "model": "deepseek-flash",
+        "granularity": "standard",
+        "planning_constraints": [],
+        "policy": null
+      },
+      "attempt_count": 1,
+      "fixture_id": null,
+      "usage": {
+        "prompt_tokens": 3046,
+        "completion_tokens": 3873,
+        "total_tokens": 6919
+      },
+      "error": null,
+      "proposal": {
+        "schema_version": "1.0",
+        "tasks": [
+          {
+            "task_id": "T01",
+            "name": "多园区房间与可用时段查询服务",
+            "description": "实现按园区、时间、容量、设备筛选可用会议室的服务端查询能力，按房间所在园区时区计算展示时段，排除停用房间与已占用时段，并在查询结果中附带最近一次数据同步状态。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_dev",
+            "dependencies": [],
+            "inputs": [
+              {
+                "kind": "spec",
+                "requirement_id": "R01"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "可用房间查询接口及单元测试"
+              },
+              {
+                "id": "D2",
+                "text": "时区换算与占用排除逻辑实现"
+              },
+              {
+                "id": "D3",
+                "text": "查询结果同步状态字段说明"
+              }
+            ],
+            "acceptance_criteria": [
+              "按园区、时间、容量、设备组合筛选时返回仅符合条件的房间",
+              "停用房间不出现在任何查询结果中",
+              "同一预约在不同时区终端查询返回同一实际占用时段",
+              "查询响应包含最近一次数据同步状态与失败恢复入口所需字段"
+            ],
+            "source_requirement_ids": [
+              "R01"
+            ],
+            "rationale": "R01 是预约链路入口，需优先落地查询契约以支撑后续预约任务。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "房间容量、设备与所属园区由现有系统提供，可直接读取",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含查询接口、时区逻辑与单元测试的初步估算",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T02",
+            "name": "预约创建、改期与取消的并发控制",
+            "description": "实现预约生命周期接口，服务端通过事务与唯一约束保证重叠时段最多一笔有效占用，处理重复提交幂等，改期失败时保留原预约。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_dev",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "spec",
+                "requirement_id": "R02"
+              },
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "D1"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "预约创建/改期/取消接口"
+              },
+              {
+                "id": "D2",
+                "text": "并发抢占与幂等处理实现及测试"
+              }
+            ],
+            "acceptance_criteria": [
+              "两个并发请求争抢同一房间重叠时段时仅一笔成功",
+              "相同请求重复提交不生成第二笔预约",
+              "改期冲突时原预约的房间与时间保持不变"
+            ],
+            "source_requirement_ids": [
+              "R02"
+            ],
+            "rationale": "R02 是核心预约能力，依赖可用时段查询的占用模型。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "占用判定以服务端事务结果为准，不依赖前端预检",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 32.0,
+              "basis": "含并发控制、幂等与生命周期接口",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T03",
+            "name": "每周重复会议与冲突跳选",
+            "description": "实现按周重复会议提交，提交前逐次列出冲突日期，员工确认后跳过冲突日期创建其余场次；支持取消单场或整组未来未开始场次，取消单场不释放同组其他场次占用。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_dev",
+            "dependencies": [
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "spec",
+                "requirement_id": "R03"
+              },
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "D1"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "重复会议预览与批量创建接口"
+              },
+              {
+                "id": "D2",
+                "text": "单场与整组取消逻辑及测试"
+              }
+            ],
+            "acceptance_criteria": [
+              "六周会议含两次冲突时预览列出具体冲突日期，确认后只创建四个场次",
+              "取消单场后同组其他场次占用保持不变",
+              "整组取消仅影响未来未开始场次"
+            ],
+            "source_requirement_ids": [
+              "R03"
+            ],
+            "rationale": "重复会议建立在单次预约之上，需复用并发与占用逻辑。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "重复规则首期仅支持按周",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含预览、批量创建与取消逻辑",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T04",
+            "name": "行政审批与待审批占位释放",
+            "description": "实现大型会议室与带外部访客预约的审批流：待审批暂占时段 30 分钟，行政批准或拒绝并留痕，超时自动释放，审批通过前不下发访客权限，重复审批不重复下发权限。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_dev",
+            "dependencies": [
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "spec",
+                "requirement_id": "R04"
+              },
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "D1"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "审批流程接口与状态机实现"
+              },
+              {
+                "id": "D2",
+                "text": "超时释放定时任务及审计记录格式"
+              }
+            ],
+            "acceptance_criteria": [
+              "行政可批准或拒绝申请且记录操作者与时间",
+              "超过 30 分钟未处理请求自动释放时段",
+              "对同一请求重复审批不重复下发访客权限",
+              "审批通过前无任何访客权限下发记录"
+            ],
+            "source_requirement_ids": [
+              "R04"
+            ],
+            "rationale": "审批是访客同步前置条件，需在预约创建后尽早完成。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "试点园区接受待审批请求暂占 30 分钟",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 20.0,
+              "max_hours": 28.0,
+              "basis": "含审批状态机与超时任务",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T05",
+            "name": "预约与审批审计日志",
+            "description": "为审批、改期、取消与权限下发记录操作者、时间与关联预约 ID，支持管理员按预约 ID 查询完整处理记录，并按角色限制数据访问。",
+            "category": "backend",
+            "stage": "core",
+            "priority": "high",
+            "assigned_role": "backend_dev",
+            "dependencies": [
+              "T02",
+              "T04"
+            ],
+            "inputs": [
+              {
+                "kind": "spec",
+                "requirement_id": "R07"
+              },
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "D1"
+              },
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "D1"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "审计日志写入与按预约 ID 查询接口"
+              },
+              {
+                "id": "D2",
+                "text": "角色数据访问控制实现及测试"
+              }
+            ],
+            "acceptance_criteria": [
+              "管理员可按预约 ID 查询完整处理记录",
+              "普通员工调用接口无法读取他人访客证件信息",
+              "前台无法查询其他园区访客名单"
+            ],
+            "source_requirement_ids": [
+              "R07"
+            ],
+            "rationale": "审计与权限控制横跨预约、审批和访客同步，需尽早建立统一记录模型。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "角色来源为现有单点登录系统",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含日志模型、查询接口与权限校验",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T06",
+            "name": "访客同步与幂等重试任务",
+            "description": "预约通过后通过后台任务同步访客权限，改期更新有效期，取消撤销权限；同步失败自动重试、幂等防重复授权、避免延迟返回恢复过期权限，并在工作台展示失败状态与手动重试入口。",
+            "category": "backend",
+            "stage": "integration",
+            "priority": "high",
+            "assigned_role": "backend_dev",
+            "dependencies": [
+              "T04",
+              "T05"
+            ],
+            "inputs": [
+              {
+                "kind": "spec",
+                "requirement_id": "R05"
+              },
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "D1"
+              },
+              {
+                "kind": "task",
+                "task_id": "T05",
+                "deliverable_id": "D1"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "访客权限同步后台任务与重试机制"
+              },
+              {
+                "id": "D2",
+                "text": "同步状态工作台接口与手动重试入口"
+              }
+            ],
+            "acceptance_criteria": [
+              "外部门禁服务超时后重试成功且同一访客不被重复授权",
+              "预约取消后延迟返回的旧授权重试不会恢复过期权限",
+              "多次重试失败时工作台展示失败原因并支持手动重试"
+            ],
+            "source_requirement_ids": [
+              "R05"
+            ],
+            "rationale": "访客同步依赖审批通过，且需审计支撑，故排在审批与审计之后。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "门禁供应商错误码与限流细节待联调确认，首期以可模拟超时替身开发",
+                "impact": "critical"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 36.0,
+              "basis": "含后台任务、幂等重试与失败工作台",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T07",
+            "name": "预约通知与改期后提醒抑制",
+            "description": "向发起人发送预约确认、改期、取消与会前提醒；通知失败可补发，改期后旧版本会前提醒不得继续发送，通知故障期间预约仍可在工作台查询。",
+            "category": "backend",
+            "stage": "integration",
+            "priority": "medium",
+            "assigned_role": "backend_dev",
+            "dependencies": [
+              "T02"
+            ],
+            "inputs": [
+              {
+                "kind": "spec",
+                "requirement_id": "R06"
+              },
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "D1"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "通知发送与补发机制"
+              },
+              {
+                "id": "D2",
+                "text": "会前提醒版本控制实现及测试"
+              }
+            ],
+            "acceptance_criteria": [
+              "改期后仅按新时间发送会前提醒",
+              "通知服务故障期间成功预约仍可在工作台查询",
+              "通知失败后可通过补发送达"
+            ],
+            "source_requirement_ids": [
+              "R06"
+            ],
+            "rationale": "通知为 should 优先级，且仅依赖预约生命周期，可在核心预约后并行推进。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "通知渠道沿用现有内部消息通道",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 12.0,
+              "max_hours": 16.0,
+              "basis": "含通知模板、补发与版本抑制",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T08",
+            "name": "会议室临时停用与替代房间推荐",
+            "description": "行政临时停用会议室后立即阻止新预约，列出仅与停用时段重叠的未来预约并通知发起人，提供容量与设备相近的候选房间供发起人确认改期，改期时重新校验可用性。",
+            "category": "backend",
+            "stage": "enhancement",
+            "priority": "medium",
+            "assigned_role": "backend_dev",
+            "dependencies": [
+              "T02",
+              "T07"
+            ],
+            "inputs": [
+              {
+                "kind": "spec",
+                "requirement_id": "R08"
+              },
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "D1"
+              },
+              {
+                "kind": "task",
+                "task_id": "T07",
+                "deliverable_id": "D1"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "停用接口与受影响预约清单"
+              },
+              {
+                "id": "D2",
+                "text": "候选房间推荐与改期确认逻辑"
+              }
+            ],
+            "acceptance_criteria": [
+              "停用后立即阻止该房间新预约",
+              "受影响清单仅含与停用时段重叠的未来预约",
+              "发起人确认替代房间时系统重新校验其可用性"
+            ],
+            "source_requirement_ids": [
+              "R08"
+            ],
+            "rationale": "停用与改期复用预约能力，并依赖通知告知发起人。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "候选房间按容量与设备相似度排序，可后续调优",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 20.0,
+              "basis": "含停用流程与推荐逻辑",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T09",
+            "name": "预约与审批前端界面",
+            "description": "交付员工预约界面与行政审批界面，支持筛选查询、重复会议冲突跳选确认、待审批处理与数据同步状态展示及失败恢复入口。",
+            "category": "frontend",
+            "stage": "ui",
+            "priority": "high",
+            "assigned_role": "frontend_dev",
+            "dependencies": [
+              "T01",
+              "T03",
+              "T04"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "D1"
+              },
+              {
+                "kind": "task",
+                "task_id": "T03",
+                "deliverable_id": "D1"
+              },
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "D1"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "员工预约界面"
+              },
+              {
+                "id": "D2",
+                "text": "行政审批界面"
+              }
+            ],
+            "acceptance_criteria": [
+              "员工界面可按园区、时间、容量、设备筛选并展示同步状态与失败恢复入口",
+              "重复会议冲突以具体日期列出并支持跳选确认",
+              "行政界面可批准或拒绝并展示处理记录"
+            ],
+            "source_requirement_ids": [
+              "R01",
+              "R03",
+              "R04"
+            ],
+            "rationale": "界面串联查询、重复会议与审批，是试点演示主要载体。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "前端可复用现有单点登录会话",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 32.0,
+              "max_hours": 48.0,
+              "basis": "含两个界面与交互联调",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T10",
+            "name": "前台访客核验界面与同步状态工作台",
+            "description": "交付前台访客核验界面，仅展示所在园区当天访客核验信息；交付运维同步状态工作台，展示失败原因并支持手动重试。",
+            "category": "frontend",
+            "stage": "ui",
+            "priority": "high",
+            "assigned_role": "frontend_dev",
+            "dependencies": [
+              "T05",
+              "T06"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T05",
+                "deliverable_id": "D1"
+              },
+              {
+                "kind": "task",
+                "task_id": "T06",
+                "deliverable_id": "D2"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "前台访客核验界面"
+              },
+              {
+                "id": "D2",
+                "text": "同步状态与手动重试工作台界面"
+              }
+            ],
+            "acceptance_criteria": [
+              "前台界面仅显示所在园区当天访客核验信息",
+              "员工界面无法读取他人访客证件信息",
+              "运维工作台可观测同步状态并执行手动重试"
+            ],
+            "source_requirement_ids": [
+              "R05",
+              "R07"
+            ],
+            "rationale": "访客核验与同步工作台依赖审计权限与同步任务接口。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "工作台仅供运维角色访问",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 20.0,
+              "max_hours": 28.0,
+              "basis": "含核验界面与运维工作台",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T11",
+            "name": "接口契约文档、部署与故障恢复手册",
+            "description": "交付预约、审批和访客同步接口说明，定义请求响应与错误契约，编写部署和故障恢复手册，支撑门禁接口并行开发与联调。",
+            "category": "documentation",
+            "stage": "delivery",
+            "priority": "medium",
+            "assigned_role": "tech_writer",
+            "dependencies": [
+              "T06"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T06",
+                "deliverable_id": "D1"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "预约/审批/访客同步接口说明与错误契约"
+              },
+              {
+                "id": "D2",
+                "text": "部署与故障恢复手册"
+              }
+            ],
+            "acceptance_criteria": [
+              "访客接口文档包含请求、响应与错误码契约",
+              "部署手册可在验收环境中复现部署步骤",
+              "故障恢复手册覆盖同步失败与超时场景处置流程"
+            ],
+            "source_requirement_ids": [
+              "R05",
+              "R07"
+            ],
+            "rationale": "接口契约需与访客同步实现对齐，手册为试点交付必备。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "门禁错误码细节待联调确认，文档预留扩展位",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 12.0,
+              "max_hours": 16.0,
+              "basis": "含接口文档与运维手册",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T12",
+            "name": "演示数据与环境替身及端到端验收",
+            "description": "准备可复现演示数据覆盖并发冲突、审批超时与访客同步重试，搭建可模拟门禁超时失败的替身环境，执行四个角色的端到端验收演练。",
+            "category": "qa",
+            "stage": "validation",
+            "priority": "high",
+            "assigned_role": "qa_engineer",
+            "dependencies": [
+              "T09",
+              "T10",
+              "T11"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T09",
+                "deliverable_id": "D1"
+              },
+              {
+                "kind": "task",
+                "task_id": "T10",
+                "deliverable_id": "D1"
+              },
+              {
+                "kind": "task",
+                "task_id": "T11",
+                "deliverable_id": "D1"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "D1",
+                "text": "演示数据脚本与环境替身配置"
+              },
+              {
+                "id": "D2",
+                "text": "端到端验收记录"
+              }
+            ],
+            "acceptance_criteria": [
+              "演示数据可复现并发冲突、审批超时和访客同步重试场景",
+              "两名员工同时预约同一房间演示中仅一笔成功",
+              "模拟门禁超时后任务可重试且不重复授权",
+              "员工、行政、前台三角色数据访问与审计记录符合预期",
+              "演示数据与日志中不含真实证件号码"
+            ],
+            "source_requirement_ids": [
+              "R01",
+              "R02",
+              "R03",
+              "R04",
+              "R05",
+              "R07",
+              "R08"
+            ],
+            "rationale": "端到端验收覆盖全部 must 验收条件，是试点放行前置。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "验收环境可用替身模拟门禁超时与失败",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 32.0,
+              "basis": "含数据准备、替身配置与验收演练",
+              "is_estimate": true
+            }
+          }
+        ],
+        "blocking_questions": [
+          "请确认任务 T06 的关键假设 A1？\n门禁供应商错误码与限流细节待联调确认，首期以可模拟超时替身开发"
+        ]
+      },
+      "validation_report": null,
+      "created_at": "2026-12-05T10:15:44Z",
+      "started_at": null,
+      "finished_at": null
+    },
+    "blocking_questions": [
+      "请确认任务 T06 的关键假设 A1？\n门禁供应商错误码与限流细节待联调确认，首期以可模拟超时替身开发"
+    ]
+  },
+  "granularity_variation": {
+    "from": "standard",
+    "to": "coarse",
+    "elapsed_seconds": 12.11,
+    "run": {
+      "id": "1261c3f4-8497-4161-916a-4b6a64f6340c",
+      "spec_revision_id": "d2d75a45-80cb-4305-b175-eff2e7ca8e1a",
+      "mode": "REAL",
+      "status": "SUCCEEDED",
+      "config_snapshot": {
+        "model": "deepseek-flash",
+        "granularity": "coarse",
+        "planning_constraints": [],
+        "policy": null
+      },
+      "attempt_count": 1,
+      "fixture_id": null,
+      "usage": {
+        "prompt_tokens": 3010,
+        "completion_tokens": 3283,
+        "total_tokens": 6293
+      },
+      "error": null,
+      "proposal": {
+        "schema_version": "1.0",
+        "tasks": [
+          {
+            "task_id": "T01",
+            "name": "多园区数据模型与预约占用的服务端一致性",
+            "description": "设计并实现支持多园区、房间、时区、停用状态和预约的数据模型；在服务端实现时段占用仲裁（冲突检测、幂等提交、改期失败回滚），不依赖前端查询结果。",
+            "category": "backend",
+            "stage": "foundation",
+            "priority": "high",
+            "assigned_role": "backend_engineer",
+            "dependencies": [],
+            "inputs": [
+              {
+                "kind": "spec",
+                "requirement_id": "R01"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R02"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R07"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "schema",
+                "text": "多园区数据模型与迁移脚本"
+              },
+              {
+                "id": "booking_api",
+                "text": "预约创建/改期/取消服务端接口及占用仲裁实现"
+              },
+              {
+                "id": "idempotency",
+                "text": "重复提交幂等处理机制说明"
+              }
+            ],
+            "acceptance_criteria": [
+              "同一房间重叠时段并发提交仅一笔成功，另一笔返回冲突",
+              "相同幂等标识重复提交只产生一笔预约",
+              "改期冲突时原预约房间与时间不变",
+              "房间停用后不出现在可用查询结果中",
+              "同一预约在不同时区终端展示为同一实际占用时段"
+            ],
+            "source_requirement_ids": [
+              "R01",
+              "R02"
+            ],
+            "rationale": "占用一致性是核心目标，需先建立数据模型与服务端仲裁能力，供后续界面与审批复用。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "现有组织与房间主数据通过内部接口可读取",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 40.0,
+              "basis": "含模型设计、迁移、仲裁逻辑与并发测试",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T02",
+            "name": "可用性查询与员工预约界面",
+            "description": "实现按园区、时间、容量、设备的可用房间筛选与预约界面，展示房间所在园区时区，并支持创建、改期、取消操作。",
+            "category": "frontend",
+            "stage": "feature",
+            "priority": "high",
+            "assigned_role": "frontend_engineer",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R01"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R02"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "search_ui",
+                "text": "可用房间筛选界面"
+              },
+              {
+                "id": "booking_ui",
+                "text": "预约创建/改期/取消界面"
+              }
+            ],
+            "acceptance_criteria": [
+              "可按园区、时间、容量、设备组合筛选并排除停用房间",
+              "冲突提交时展示明确失败提示且不产生第二笔预约",
+              "改期失败时界面仍显示原预约信息"
+            ],
+            "source_requirement_ids": [
+              "R01",
+              "R02"
+            ],
+            "rationale": "员工主流程依赖查询与预约服务端能力。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 28.0,
+              "basis": "含筛选界面与预约表单交互及冲突提示",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T03",
+            "name": "每周重复会议与冲突逐次确认",
+            "description": "实现按周重复会议提交，提交前逐次列出冲突日期，支持确认跳过冲突并创建其余场次，以及取消单场或整组未来未开始的场次。",
+            "category": "backend",
+            "stage": "feature",
+            "priority": "high",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R03"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "recurrence_api",
+                "text": "重复会议预览与批量创建接口"
+              },
+              {
+                "id": "cancel_scope",
+                "text": "单场/整组取消逻辑"
+              }
+            ],
+            "acceptance_criteria": [
+              "预览列出所有冲突具体日期，确认后仅创建非冲突场次",
+              "取消单场不释放同组其他场次占用",
+              "取消整组仅影响未来未开始场次"
+            ],
+            "source_requirement_ids": [
+              "R03"
+            ],
+            "rationale": "重复会议是试点高频场景，需在占用模型之上实现。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含预览、批量创建与取消范围逻辑",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T04",
+            "name": "行政审批流程与待审批超时释放",
+            "description": "实现大型会议室和带外部访客预约的行政审批：待审批暂占时段、批准/拒绝记录、30 分钟未审批自动释放，且审批通过前不下发访客权限。",
+            "category": "backend",
+            "stage": "feature",
+            "priority": "high",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R04"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "approval_api",
+                "text": "审批申请与处理接口及处理记录"
+              },
+              {
+                "id": "timeout_job",
+                "text": "待审批超时自动释放任务"
+              }
+            ],
+            "acceptance_criteria": [
+              "审批申请保留处理者与时间记录",
+              "超过 30 分钟未审批的时段自动释放",
+              "重复审批不产生重复访客权限下发",
+              "未审批通过前访客权限不生效"
+            ],
+            "source_requirement_ids": [
+              "R04"
+            ],
+            "rationale": "审批是访客与特殊房间的前置门槛，依赖占用模型。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 20.0,
+              "max_hours": 32.0,
+              "basis": "含审批状态机、超时任务与记录",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T05",
+            "name": "行政审批界面",
+            "description": "交付行政人员审批工作界面，展示待审批申请、批准/拒绝操作及处理记录。",
+            "category": "frontend",
+            "stage": "feature",
+            "priority": "high",
+            "assigned_role": "frontend_engineer",
+            "dependencies": [
+              "T04"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R04"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "approval_ui",
+                "text": "行政审批界面"
+              }
+            ],
+            "acceptance_criteria": [
+              "行政可查看待审批列表并批准或拒绝",
+              "每次处理后在界面可见处理记录",
+              "已超时的申请不再可审批"
+            ],
+            "source_requirement_ids": [
+              "R04"
+            ],
+            "rationale": "行政审批需要可操作界面完成闭环。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 12.0,
+              "max_hours": 20.0,
+              "basis": "含审批列表与操作反馈",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T06",
+            "name": "访客权限同步与幂等重试",
+            "description": "预定义访客门禁接口的请求、响应与错误契约；实现审批通过后授权、改期更新有效期、取消撤销权限，以及失败自动重试、幂等与过期权限不被恢复的保护。",
+            "category": "backend",
+            "stage": "integration",
+            "priority": "high",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T04"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R05"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "visitor_contract",
+                "text": "访客门禁接口契约文档"
+              },
+              {
+                "id": "sync_worker",
+                "text": "访客同步后台任务与重试/幂等实现"
+              }
+            ],
+            "acceptance_criteria": [
+              "外部超时后重试不会重复授权同一访客",
+              "取消后延迟返回的重试不会恢复过期权限",
+              "多次失败时记录失败原因并可手动重试",
+              "改期后权限有效期为新时间"
+            ],
+            "source_requirement_ids": [
+              "R05"
+            ],
+            "rationale": "访客权限同步与预约功能可并行，需先定义契约。",
+            "assumptions": [
+              {
+                "id": "A2",
+                "text": "门禁错误码与限流细节在联调阶段确认，契约先行定义占位错误分类",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 20.0,
+              "max_hours": 32.0,
+              "basis": "含契约设计、同步任务与重试测试",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T07",
+            "name": "前台访客核验界面与同步状态工作台",
+            "description": "交付前台按园区当天访客核验界面，以及运维查看访客同步状态、失败原因和手动重试的工作台。",
+            "category": "frontend",
+            "stage": "integration",
+            "priority": "high",
+            "assigned_role": "frontend_engineer",
+            "dependencies": [
+              "T06"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T06",
+                "deliverable_id": "sync_worker"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R05"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R07"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "frontdesk_ui",
+                "text": "前台访客核验界面"
+              },
+              {
+                "id": "ops_ui",
+                "text": "同步状态与手动重试工作台"
+              }
+            ],
+            "acceptance_criteria": [
+              "前台仅能查看所在园区当天访客核验信息",
+              "运维可看到同步失败原因并触发手动重试",
+              "重试结果状态在工作台实时更新"
+            ],
+            "source_requirement_ids": [
+              "R05",
+              "R07"
+            ],
+            "rationale": "前台与运维需要对应交付界面完成日常操作。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含两个界面及状态展示",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T08",
+            "name": "候选任务中通知与提醒",
+            "description": "实现预约确认、改期、取消通知和会前提醒，保证改期后旧版本提醒不再发送，通知故障期预约仍可查询并可补发。",
+            "category": "backend",
+            "stage": "feature",
+            "priority": "medium",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R06"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "notify_worker",
+                "text": "通知与提醒后台任务（含版本校验与补发）"
+              }
+            ],
+            "acceptance_criteria": [
+              "改期后仅按新时间发送会前提醒",
+              "通知服务故障期间预约数据仍可查询",
+              "失败通知可手动补发一次且不重复发送"
+            ],
+            "source_requirement_ids": [
+              "R06"
+            ],
+            "rationale": "通知为 should 优先，可在主流程后实现。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 12.0,
+              "max_hours": 20.0,
+              "basis": "含通知任务与版本失效处理",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T09",
+            "name": "会议室临时停用与受影响预约处理",
+            "description": "实现行政临时停用会议室，生成受影响的未来预约清单并通知发起人，提供容量设备相近候选房间并在改期时重新校验可用性。",
+            "category": "backend",
+            "stage": "feature",
+            "priority": "medium",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T01",
+              "T08"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T08",
+                "deliverable_id": "notify_worker"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R08"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "deactivate_api",
+                "text": "停用与受影响清单接口"
+              },
+              {
+                "id": "candidate_rooms",
+                "text": "候选替代房间推荐逻辑"
+              }
+            ],
+            "acceptance_criteria": [
+              "停用后立即阻止该房间新预约",
+              "受影响清单仅含与停用时段重叠的未来预约",
+              "候选改期在提交时重新校验可用性"
+            ],
+            "source_requirement_ids": [
+              "R08"
+            ],
+            "rationale": "停用处理依赖通知能力通知发起人。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含停用逻辑、清单与候选推荐",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T10",
+            "name": "角色访问控制与操作审计",
+            "description": "按员工、行政、前台、运维角色限制数据访问范围，对审批、改期、取消和权限下发记录操作者与时间，日志与演示数据禁止真实证件号码。",
+            "category": "security",
+            "stage": "cross_cutting",
+            "priority": "high",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T01",
+              "T04",
+              "T06"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "schema"
+              },
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T06",
+                "deliverable_id": "sync_worker"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R07"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "rbac",
+                "text": "角色数据访问控制实现"
+              },
+              {
+                "id": "audit_log",
+                "text": "操作审计记录"
+              }
+            ],
+            "acceptance_criteria": [
+              "普通员工直接调用接口无法读取他人访客证件信息",
+              "前台无法查询其他园区访客名单",
+              "管理员可按预约 ID 查询完整处理记录",
+              "日志与演示数据中不含真实证件号码"
+            ],
+            "source_requirement_ids": [
+              "R07"
+            ],
+            "rationale": "权限与审计横跨审批与访客同步，需在相关能力就绪后统一实施。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含角色策略、审计埋点与脱敏检查",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T11",
+            "name": "部署手册、故障恢复手册与演示数据",
+            "description": "编写部署与故障恢复手册，准备覆盖并发冲突、审批超时、访客同步重试的可复现演示数据。",
+            "category": "docs",
+            "stage": "release",
+            "priority": "high",
+            "assigned_role": "devops_engineer",
+            "dependencies": [
+              "T02",
+              "T05",
+              "T07",
+              "T09",
+              "T10"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_ui"
+              },
+              {
+                "kind": "task",
+                "task_id": "T05",
+                "deliverable_id": "approval_ui"
+              },
+              {
+                "kind": "task",
+                "task_id": "T07",
+                "deliverable_id": "frontdesk_ui"
+              },
+              {
+                "kind": "task",
+                "task_id": "T09",
+                "deliverable_id": "deactivate_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T10",
+                "deliverable_id": "audit_log"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "deploy_doc",
+                "text": "部署与故障恢复手册"
+              },
+              {
+                "id": "demo_data",
+                "text": "可复现演示数据集与脚本"
+              }
+            ],
+            "acceptance_criteria": [
+              "按手册可在试点环境完成部署并恢复一次故障",
+              "演示数据可复现并发冲突、审批超时和访客同步重试场景",
+              "演示数据不含真实证件号码",
+              "提供门禁超时替身配置以支持重试验收"
+            ],
+            "source_requirement_ids": [
+              "R05",
+              "R07"
+            ],
+            "rationale": "交付要求包含部署恢复手册与可复现演示数据。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 12.0,
+              "max_hours": 20.0,
+              "basis": "含手册撰写与演示数据脚本",
+              "is_estimate": true
+            }
+          }
+        ],
+        "blocking_questions": []
+      },
+      "validation_report": {
+        "valid": true,
+        "errors": [],
+        "warnings": [],
+        "coverage": {
+          "covered_ids": [
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08"
+          ],
+          "uncovered_ids": []
+        },
+        "rules_version": "1.0",
+        "input_hash": "41c024f587d4febeaaf4d4db51752c149c391b70b9d98c1aa287651ba5226621"
+      },
+      "created_at": "2026-12-05T10:15:59Z",
+      "started_at": null,
+      "finished_at": null
+    },
+    "review": {
+      "structure_status": "PASS",
+      "task_count": 11,
+      "task_ids": [
+        "T01",
+        "T02",
+        "T03",
+        "T04",
+        "T05",
+        "T06",
+        "T07",
+        "T08",
+        "T09",
+        "T10",
+        "T11"
+      ],
+      "attempt_count": 1,
+      "usage": {
+        "prompt_tokens": 3010,
+        "completion_tokens": 3283,
+        "total_tokens": 6293
+      },
+      "validation_report": {
+        "valid": true,
+        "errors": [],
+        "warnings": [],
+        "coverage": {
+          "covered_ids": [
+            "R01",
+            "R02",
+            "R03",
+            "R04",
+            "R05",
+            "R06",
+            "R07",
+            "R08"
+          ],
+          "uncovered_ids": []
+        },
+        "rules_version": "1.0",
+        "input_hash": "41c024f587d4febeaaf4d4db51752c149c391b70b9d98c1aa287651ba5226621"
+      },
+      "proposal": {
+        "schema_version": "1.0",
+        "tasks": [
+          {
+            "task_id": "T01",
+            "name": "多园区数据模型与预约占用的服务端一致性",
+            "description": "设计并实现支持多园区、房间、时区、停用状态和预约的数据模型；在服务端实现时段占用仲裁（冲突检测、幂等提交、改期失败回滚），不依赖前端查询结果。",
+            "category": "backend",
+            "stage": "foundation",
+            "priority": "high",
+            "assigned_role": "backend_engineer",
+            "dependencies": [],
+            "inputs": [
+              {
+                "kind": "spec",
+                "requirement_id": "R01"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R02"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R07"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "schema",
+                "text": "多园区数据模型与迁移脚本"
+              },
+              {
+                "id": "booking_api",
+                "text": "预约创建/改期/取消服务端接口及占用仲裁实现"
+              },
+              {
+                "id": "idempotency",
+                "text": "重复提交幂等处理机制说明"
+              }
+            ],
+            "acceptance_criteria": [
+              "同一房间重叠时段并发提交仅一笔成功，另一笔返回冲突",
+              "相同幂等标识重复提交只产生一笔预约",
+              "改期冲突时原预约房间与时间不变",
+              "房间停用后不出现在可用查询结果中",
+              "同一预约在不同时区终端展示为同一实际占用时段"
+            ],
+            "source_requirement_ids": [
+              "R01",
+              "R02"
+            ],
+            "rationale": "占用一致性是核心目标，需先建立数据模型与服务端仲裁能力，供后续界面与审批复用。",
+            "assumptions": [
+              {
+                "id": "A1",
+                "text": "现有组织与房间主数据通过内部接口可读取",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 24.0,
+              "max_hours": 40.0,
+              "basis": "含模型设计、迁移、仲裁逻辑与并发测试",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T02",
+            "name": "可用性查询与员工预约界面",
+            "description": "实现按园区、时间、容量、设备的可用房间筛选与预约界面，展示房间所在园区时区，并支持创建、改期、取消操作。",
+            "category": "frontend",
+            "stage": "feature",
+            "priority": "high",
+            "assigned_role": "frontend_engineer",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R01"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R02"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "search_ui",
+                "text": "可用房间筛选界面"
+              },
+              {
+                "id": "booking_ui",
+                "text": "预约创建/改期/取消界面"
+              }
+            ],
+            "acceptance_criteria": [
+              "可按园区、时间、容量、设备组合筛选并排除停用房间",
+              "冲突提交时展示明确失败提示且不产生第二笔预约",
+              "改期失败时界面仍显示原预约信息"
+            ],
+            "source_requirement_ids": [
+              "R01",
+              "R02"
+            ],
+            "rationale": "员工主流程依赖查询与预约服务端能力。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 28.0,
+              "basis": "含筛选界面与预约表单交互及冲突提示",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T03",
+            "name": "每周重复会议与冲突逐次确认",
+            "description": "实现按周重复会议提交，提交前逐次列出冲突日期，支持确认跳过冲突并创建其余场次，以及取消单场或整组未来未开始的场次。",
+            "category": "backend",
+            "stage": "feature",
+            "priority": "high",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R03"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "recurrence_api",
+                "text": "重复会议预览与批量创建接口"
+              },
+              {
+                "id": "cancel_scope",
+                "text": "单场/整组取消逻辑"
+              }
+            ],
+            "acceptance_criteria": [
+              "预览列出所有冲突具体日期，确认后仅创建非冲突场次",
+              "取消单场不释放同组其他场次占用",
+              "取消整组仅影响未来未开始场次"
+            ],
+            "source_requirement_ids": [
+              "R03"
+            ],
+            "rationale": "重复会议是试点高频场景，需在占用模型之上实现。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含预览、批量创建与取消范围逻辑",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T04",
+            "name": "行政审批流程与待审批超时释放",
+            "description": "实现大型会议室和带外部访客预约的行政审批：待审批暂占时段、批准/拒绝记录、30 分钟未审批自动释放，且审批通过前不下发访客权限。",
+            "category": "backend",
+            "stage": "feature",
+            "priority": "high",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R04"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "approval_api",
+                "text": "审批申请与处理接口及处理记录"
+              },
+              {
+                "id": "timeout_job",
+                "text": "待审批超时自动释放任务"
+              }
+            ],
+            "acceptance_criteria": [
+              "审批申请保留处理者与时间记录",
+              "超过 30 分钟未审批的时段自动释放",
+              "重复审批不产生重复访客权限下发",
+              "未审批通过前访客权限不生效"
+            ],
+            "source_requirement_ids": [
+              "R04"
+            ],
+            "rationale": "审批是访客与特殊房间的前置门槛，依赖占用模型。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 20.0,
+              "max_hours": 32.0,
+              "basis": "含审批状态机、超时任务与记录",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T05",
+            "name": "行政审批界面",
+            "description": "交付行政人员审批工作界面，展示待审批申请、批准/拒绝操作及处理记录。",
+            "category": "frontend",
+            "stage": "feature",
+            "priority": "high",
+            "assigned_role": "frontend_engineer",
+            "dependencies": [
+              "T04"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R04"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "approval_ui",
+                "text": "行政审批界面"
+              }
+            ],
+            "acceptance_criteria": [
+              "行政可查看待审批列表并批准或拒绝",
+              "每次处理后在界面可见处理记录",
+              "已超时的申请不再可审批"
+            ],
+            "source_requirement_ids": [
+              "R04"
+            ],
+            "rationale": "行政审批需要可操作界面完成闭环。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 12.0,
+              "max_hours": 20.0,
+              "basis": "含审批列表与操作反馈",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T06",
+            "name": "访客权限同步与幂等重试",
+            "description": "预定义访客门禁接口的请求、响应与错误契约；实现审批通过后授权、改期更新有效期、取消撤销权限，以及失败自动重试、幂等与过期权限不被恢复的保护。",
+            "category": "backend",
+            "stage": "integration",
+            "priority": "high",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T04"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R05"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "visitor_contract",
+                "text": "访客门禁接口契约文档"
+              },
+              {
+                "id": "sync_worker",
+                "text": "访客同步后台任务与重试/幂等实现"
+              }
+            ],
+            "acceptance_criteria": [
+              "外部超时后重试不会重复授权同一访客",
+              "取消后延迟返回的重试不会恢复过期权限",
+              "多次失败时记录失败原因并可手动重试",
+              "改期后权限有效期为新时间"
+            ],
+            "source_requirement_ids": [
+              "R05"
+            ],
+            "rationale": "访客权限同步与预约功能可并行，需先定义契约。",
+            "assumptions": [
+              {
+                "id": "A2",
+                "text": "门禁错误码与限流细节在联调阶段确认，契约先行定义占位错误分类",
+                "impact": "low"
+              }
+            ],
+            "estimated_effort": {
+              "min_hours": 20.0,
+              "max_hours": 32.0,
+              "basis": "含契约设计、同步任务与重试测试",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T07",
+            "name": "前台访客核验界面与同步状态工作台",
+            "description": "交付前台按园区当天访客核验界面，以及运维查看访客同步状态、失败原因和手动重试的工作台。",
+            "category": "frontend",
+            "stage": "integration",
+            "priority": "high",
+            "assigned_role": "frontend_engineer",
+            "dependencies": [
+              "T06"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T06",
+                "deliverable_id": "sync_worker"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R05"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R07"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "frontdesk_ui",
+                "text": "前台访客核验界面"
+              },
+              {
+                "id": "ops_ui",
+                "text": "同步状态与手动重试工作台"
+              }
+            ],
+            "acceptance_criteria": [
+              "前台仅能查看所在园区当天访客核验信息",
+              "运维可看到同步失败原因并触发手动重试",
+              "重试结果状态在工作台实时更新"
+            ],
+            "source_requirement_ids": [
+              "R05",
+              "R07"
+            ],
+            "rationale": "前台与运维需要对应交付界面完成日常操作。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含两个界面及状态展示",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T08",
+            "name": "候选任务中通知与提醒",
+            "description": "实现预约确认、改期、取消通知和会前提醒，保证改期后旧版本提醒不再发送，通知故障期预约仍可查询并可补发。",
+            "category": "backend",
+            "stage": "feature",
+            "priority": "medium",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T01"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R06"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "notify_worker",
+                "text": "通知与提醒后台任务（含版本校验与补发）"
+              }
+            ],
+            "acceptance_criteria": [
+              "改期后仅按新时间发送会前提醒",
+              "通知服务故障期间预约数据仍可查询",
+              "失败通知可手动补发一次且不重复发送"
+            ],
+            "source_requirement_ids": [
+              "R06"
+            ],
+            "rationale": "通知为 should 优先，可在主流程后实现。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 12.0,
+              "max_hours": 20.0,
+              "basis": "含通知任务与版本失效处理",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T09",
+            "name": "会议室临时停用与受影响预约处理",
+            "description": "实现行政临时停用会议室，生成受影响的未来预约清单并通知发起人，提供容量设备相近候选房间并在改期时重新校验可用性。",
+            "category": "backend",
+            "stage": "feature",
+            "priority": "medium",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T01",
+              "T08"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "booking_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T08",
+                "deliverable_id": "notify_worker"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R08"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "deactivate_api",
+                "text": "停用与受影响清单接口"
+              },
+              {
+                "id": "candidate_rooms",
+                "text": "候选替代房间推荐逻辑"
+              }
+            ],
+            "acceptance_criteria": [
+              "停用后立即阻止该房间新预约",
+              "受影响清单仅含与停用时段重叠的未来预约",
+              "候选改期在提交时重新校验可用性"
+            ],
+            "source_requirement_ids": [
+              "R08"
+            ],
+            "rationale": "停用处理依赖通知能力通知发起人。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含停用逻辑、清单与候选推荐",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T10",
+            "name": "角色访问控制与操作审计",
+            "description": "按员工、行政、前台、运维角色限制数据访问范围，对审批、改期、取消和权限下发记录操作者与时间，日志与演示数据禁止真实证件号码。",
+            "category": "security",
+            "stage": "cross_cutting",
+            "priority": "high",
+            "assigned_role": "backend_engineer",
+            "dependencies": [
+              "T01",
+              "T04",
+              "T06"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T01",
+                "deliverable_id": "schema"
+              },
+              {
+                "kind": "task",
+                "task_id": "T04",
+                "deliverable_id": "approval_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T06",
+                "deliverable_id": "sync_worker"
+              },
+              {
+                "kind": "spec",
+                "requirement_id": "R07"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "rbac",
+                "text": "角色数据访问控制实现"
+              },
+              {
+                "id": "audit_log",
+                "text": "操作审计记录"
+              }
+            ],
+            "acceptance_criteria": [
+              "普通员工直接调用接口无法读取他人访客证件信息",
+              "前台无法查询其他园区访客名单",
+              "管理员可按预约 ID 查询完整处理记录",
+              "日志与演示数据中不含真实证件号码"
+            ],
+            "source_requirement_ids": [
+              "R07"
+            ],
+            "rationale": "权限与审计横跨审批与访客同步，需在相关能力就绪后统一实施。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 16.0,
+              "max_hours": 24.0,
+              "basis": "含角色策略、审计埋点与脱敏检查",
+              "is_estimate": true
+            }
+          },
+          {
+            "task_id": "T11",
+            "name": "部署手册、故障恢复手册与演示数据",
+            "description": "编写部署与故障恢复手册，准备覆盖并发冲突、审批超时、访客同步重试的可复现演示数据。",
+            "category": "docs",
+            "stage": "release",
+            "priority": "high",
+            "assigned_role": "devops_engineer",
+            "dependencies": [
+              "T02",
+              "T05",
+              "T07",
+              "T09",
+              "T10"
+            ],
+            "inputs": [
+              {
+                "kind": "task",
+                "task_id": "T02",
+                "deliverable_id": "booking_ui"
+              },
+              {
+                "kind": "task",
+                "task_id": "T05",
+                "deliverable_id": "approval_ui"
+              },
+              {
+                "kind": "task",
+                "task_id": "T07",
+                "deliverable_id": "frontdesk_ui"
+              },
+              {
+                "kind": "task",
+                "task_id": "T09",
+                "deliverable_id": "deactivate_api"
+              },
+              {
+                "kind": "task",
+                "task_id": "T10",
+                "deliverable_id": "audit_log"
+              }
+            ],
+            "deliverables": [
+              {
+                "id": "deploy_doc",
+                "text": "部署与故障恢复手册"
+              },
+              {
+                "id": "demo_data",
+                "text": "可复现演示数据集与脚本"
+              }
+            ],
+            "acceptance_criteria": [
+              "按手册可在试点环境完成部署并恢复一次故障",
+              "演示数据可复现并发冲突、审批超时和访客同步重试场景",
+              "演示数据不含真实证件号码",
+              "提供门禁超时替身配置以支持重试验收"
+            ],
+            "source_requirement_ids": [
+              "R05",
+              "R07"
+            ],
+            "rationale": "交付要求包含部署恢复手册与可复现演示数据。",
+            "assumptions": [],
+            "estimated_effort": {
+              "min_hours": 12.0,
+              "max_hours": 20.0,
+              "basis": "含手册撰写与演示数据脚本",
+              "is_estimate": true
+            }
+          }
+        ],
+        "blocking_questions": []
+      },
+      "requirement_mapping": [
+        {
+          "requirement_id": "R01",
+          "priority": "must",
+          "text": "员工可按园区、时间、容量和设备筛选会议室。系统按房间所在园区的时区展示可用时间，并排除停用房间及已占用时段。",
+          "tasks": [
+            {
+              "task_id": "T01",
+              "name": "多园区数据模型与预约占用的服务端一致性",
+              "deliverables": [
+                {
+                  "id": "schema",
+                  "text": "多园区数据模型与迁移脚本"
+                },
+                {
+                  "id": "booking_api",
+                  "text": "预约创建/改期/取消服务端接口及占用仲裁实现"
+                },
+                {
+                  "id": "idempotency",
+                  "text": "重复提交幂等处理机制说明"
+                }
+              ],
+              "acceptance_criteria": [
+                "同一房间重叠时段并发提交仅一笔成功，另一笔返回冲突",
+                "相同幂等标识重复提交只产生一笔预约",
+                "改期冲突时原预约房间与时间不变",
+                "房间停用后不出现在可用查询结果中",
+                "同一预约在不同时区终端展示为同一实际占用时段"
+              ]
+            },
+            {
+              "task_id": "T02",
+              "name": "可用性查询与员工预约界面",
+              "deliverables": [
+                {
+                  "id": "search_ui",
+                  "text": "可用房间筛选界面"
+                },
+                {
+                  "id": "booking_ui",
+                  "text": "预约创建/改期/取消界面"
+                }
+              ],
+              "acceptance_criteria": [
+                "可按园区、时间、容量、设备组合筛选并排除停用房间",
+                "冲突提交时展示明确失败提示且不产生第二笔预约",
+                "改期失败时界面仍显示原预约信息"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R02",
+          "priority": "must",
+          "text": "支持创建、改期和取消预约。服务端处理并发抢占与重复提交。改期失败时保留原预约。",
+          "tasks": [
+            {
+              "task_id": "T01",
+              "name": "多园区数据模型与预约占用的服务端一致性",
+              "deliverables": [
+                {
+                  "id": "schema",
+                  "text": "多园区数据模型与迁移脚本"
+                },
+                {
+                  "id": "booking_api",
+                  "text": "预约创建/改期/取消服务端接口及占用仲裁实现"
+                },
+                {
+                  "id": "idempotency",
+                  "text": "重复提交幂等处理机制说明"
+                }
+              ],
+              "acceptance_criteria": [
+                "同一房间重叠时段并发提交仅一笔成功，另一笔返回冲突",
+                "相同幂等标识重复提交只产生一笔预约",
+                "改期冲突时原预约房间与时间不变",
+                "房间停用后不出现在可用查询结果中",
+                "同一预约在不同时区终端展示为同一实际占用时段"
+              ]
+            },
+            {
+              "task_id": "T02",
+              "name": "可用性查询与员工预约界面",
+              "deliverables": [
+                {
+                  "id": "search_ui",
+                  "text": "可用房间筛选界面"
+                },
+                {
+                  "id": "booking_ui",
+                  "text": "预约创建/改期/取消界面"
+                }
+              ],
+              "acceptance_criteria": [
+                "可按园区、时间、容量、设备组合筛选并排除停用房间",
+                "冲突提交时展示明确失败提示且不产生第二笔预约",
+                "改期失败时界面仍显示原预约信息"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R03",
+          "priority": "must",
+          "text": "支持每周重复会议。提交前逐次列出冲突，员工可确认跳过冲突日期并创建其余场次。支持取消单场或整组未来未开始的场次。",
+          "tasks": [
+            {
+              "task_id": "T03",
+              "name": "每周重复会议与冲突逐次确认",
+              "deliverables": [
+                {
+                  "id": "recurrence_api",
+                  "text": "重复会议预览与批量创建接口"
+                },
+                {
+                  "id": "cancel_scope",
+                  "text": "单场/整组取消逻辑"
+                }
+              ],
+              "acceptance_criteria": [
+                "预览列出所有冲突具体日期，确认后仅创建非冲突场次",
+                "取消单场不释放同组其他场次占用",
+                "取消整组仅影响未来未开始场次"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R04",
+          "priority": "must",
+          "text": "大型会议室和带外部访客的预约须经行政审批。待审批请求暂占时段，拒绝或超时后释放。审批通过前不得下发访客权限。",
+          "tasks": [
+            {
+              "task_id": "T04",
+              "name": "行政审批流程与待审批超时释放",
+              "deliverables": [
+                {
+                  "id": "approval_api",
+                  "text": "审批申请与处理接口及处理记录"
+                },
+                {
+                  "id": "timeout_job",
+                  "text": "待审批超时自动释放任务"
+                }
+              ],
+              "acceptance_criteria": [
+                "审批申请保留处理者与时间记录",
+                "超过 30 分钟未审批的时段自动释放",
+                "重复审批不产生重复访客权限下发",
+                "未审批通过前访客权限不生效"
+              ]
+            },
+            {
+              "task_id": "T05",
+              "name": "行政审批界面",
+              "deliverables": [
+                {
+                  "id": "approval_ui",
+                  "text": "行政审批界面"
+                }
+              ],
+              "acceptance_criteria": [
+                "行政可查看待审批列表并批准或拒绝",
+                "每次处理后在界面可见处理记录",
+                "已超时的申请不再可审批"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R05",
+          "priority": "must",
+          "text": "预约通过后同步访客权限。改期时更新权限有效期，取消时撤销权限。同步失败时自动重试并在工作台展示状态。",
+          "tasks": [
+            {
+              "task_id": "T06",
+              "name": "访客权限同步与幂等重试",
+              "deliverables": [
+                {
+                  "id": "visitor_contract",
+                  "text": "访客门禁接口契约文档"
+                },
+                {
+                  "id": "sync_worker",
+                  "text": "访客同步后台任务与重试/幂等实现"
+                }
+              ],
+              "acceptance_criteria": [
+                "外部超时后重试不会重复授权同一访客",
+                "取消后延迟返回的重试不会恢复过期权限",
+                "多次失败时记录失败原因并可手动重试",
+                "改期后权限有效期为新时间"
+              ]
+            },
+            {
+              "task_id": "T07",
+              "name": "前台访客核验界面与同步状态工作台",
+              "deliverables": [
+                {
+                  "id": "frontdesk_ui",
+                  "text": "前台访客核验界面"
+                },
+                {
+                  "id": "ops_ui",
+                  "text": "同步状态与手动重试工作台"
+                }
+              ],
+              "acceptance_criteria": [
+                "前台仅能查看所在园区当天访客核验信息",
+                "运维可看到同步失败原因并触发手动重试",
+                "重试结果状态在工作台实时更新"
+              ]
+            },
+            {
+              "task_id": "T11",
+              "name": "部署手册、故障恢复手册与演示数据",
+              "deliverables": [
+                {
+                  "id": "deploy_doc",
+                  "text": "部署与故障恢复手册"
+                },
+                {
+                  "id": "demo_data",
+                  "text": "可复现演示数据集与脚本"
+                }
+              ],
+              "acceptance_criteria": [
+                "按手册可在试点环境完成部署并恢复一次故障",
+                "演示数据可复现并发冲突、审批超时和访客同步重试场景",
+                "演示数据不含真实证件号码",
+                "提供门禁超时替身配置以支持重试验收"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R06",
+          "priority": "should",
+          "text": "向发起人发送预约确认、改期、取消和会前提醒。通知失败可以补发，旧版本的会前提醒不得在改期后继续发送。",
+          "tasks": [
+            {
+              "task_id": "T08",
+              "name": "候选任务中通知与提醒",
+              "deliverables": [
+                {
+                  "id": "notify_worker",
+                  "text": "通知与提醒后台任务（含版本校验与补发）"
+                }
+              ],
+              "acceptance_criteria": [
+                "改期后仅按新时间发送会前提醒",
+                "通知服务故障期间预约数据仍可查询",
+                "失败通知可手动补发一次且不重复发送"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R07",
+          "priority": "must",
+          "text": "按角色限制数据访问。员工仅管理自己的预约，前台仅查看所在园区当天的访客核验信息。审批、改期、取消和权限下发均需记录操作者与时间。",
+          "tasks": [
+            {
+              "task_id": "T07",
+              "name": "前台访客核验界面与同步状态工作台",
+              "deliverables": [
+                {
+                  "id": "frontdesk_ui",
+                  "text": "前台访客核验界面"
+                },
+                {
+                  "id": "ops_ui",
+                  "text": "同步状态与手动重试工作台"
+                }
+              ],
+              "acceptance_criteria": [
+                "前台仅能查看所在园区当天访客核验信息",
+                "运维可看到同步失败原因并触发手动重试",
+                "重试结果状态在工作台实时更新"
+              ]
+            },
+            {
+              "task_id": "T10",
+              "name": "角色访问控制与操作审计",
+              "deliverables": [
+                {
+                  "id": "rbac",
+                  "text": "角色数据访问控制实现"
+                },
+                {
+                  "id": "audit_log",
+                  "text": "操作审计记录"
+                }
+              ],
+              "acceptance_criteria": [
+                "普通员工直接调用接口无法读取他人访客证件信息",
+                "前台无法查询其他园区访客名单",
+                "管理员可按预约 ID 查询完整处理记录",
+                "日志与演示数据中不含真实证件号码"
+              ]
+            },
+            {
+              "task_id": "T11",
+              "name": "部署手册、故障恢复手册与演示数据",
+              "deliverables": [
+                {
+                  "id": "deploy_doc",
+                  "text": "部署与故障恢复手册"
+                },
+                {
+                  "id": "demo_data",
+                  "text": "可复现演示数据集与脚本"
+                }
+              ],
+              "acceptance_criteria": [
+                "按手册可在试点环境完成部署并恢复一次故障",
+                "演示数据可复现并发冲突、审批超时和访客同步重试场景",
+                "演示数据不含真实证件号码",
+                "提供门禁超时替身配置以支持重试验收"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        },
+        {
+          "requirement_id": "R08",
+          "priority": "should",
+          "text": "行政可临时停用会议室，查看受影响的未来预约并通知发起人。系统提供容量和设备相近的候选房间，由发起人确认改期。",
+          "tasks": [
+            {
+              "task_id": "T09",
+              "name": "会议室临时停用与受影响预约处理",
+              "deliverables": [
+                {
+                  "id": "deactivate_api",
+                  "text": "停用与受影响清单接口"
+                },
+                {
+                  "id": "candidate_rooms",
+                  "text": "候选替代房间推荐逻辑"
+                }
+              ],
+              "acceptance_criteria": [
+                "停用后立即阻止该房间新预约",
+                "受影响清单仅含与停用时段重叠的未来预约",
+                "候选改期在提交时重新校验可用性"
+              ]
+            }
+          ],
+          "human_verdict": "pending",
+          "reviewer": null,
+          "notes": ""
+        }
+      ],
+      "human_review_status": "pending"
+    }
+  },
+  "granularity_comparison": {
+    "before_task_count": 12,
+    "after_task_count": 11,
+    "changed_task_ids": [
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "T09",
+      "T10",
+      "T11",
+      "T12"
+    ],
+    "same_task_signatures": false,
+    "meaningful_change": true
+  },
+  "a04": "PASS",
+  "a11": "PASS",
+  "requirement_change_guard": "NEEDS_INPUT",
+  "finished_at": "2026-12-05T10:16:11.112048+00:00"
+}

@@ -1,0 +1,196 @@
+{
+  "$defs": {
+    "CapabilityRef": {
+      "additionalProperties": false,
+      "description": "能力资源：模型、工具、Agent 或知识库的稳定引用，只携带非敏感元数据。",
+      "properties": {
+        "kind": {
+          "enum": [
+            "model",
+            "tool",
+            "agent",
+            "knowledge"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "ref": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "kind",
+        "label"
+      ],
+      "title": "CapabilityRef",
+      "type": "object"
+    },
+    "ExecutionSupport": {
+      "description": "builtin 由编排器直接处理；declared 需要第三部分接真实执行器；unsupported 仅占位。",
+      "enum": [
+        "builtin",
+        "declared",
+        "unsupported"
+      ],
+      "title": "ExecutionSupport",
+      "type": "string"
+    },
+    "NodeSpec": {
+      "additionalProperties": false,
+      "description": "一种节点类型的完整声明；校验器与前端节点选择器都从这里读取。",
+      "properties": {
+        "category": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Category",
+          "type": "string"
+        },
+        "config_schema": {
+          "additionalProperties": true,
+          "title": "Config Schema",
+          "type": "object"
+        },
+        "default_config": {
+          "additionalProperties": true,
+          "title": "Default Config",
+          "type": "object"
+        },
+        "description": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "display_name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Display Name",
+          "type": "string"
+        },
+        "execution_support": {
+          "$ref": "#/$defs/ExecutionSupport"
+        },
+        "icon_key": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Icon Key",
+          "type": "string"
+        },
+        "input_ports": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "title": "Input Ports",
+          "type": "array"
+        },
+        "output_ports": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "title": "Output Ports",
+          "type": "array"
+        },
+        "type": {
+          "$ref": "#/$defs/NodeType"
+        },
+        "validation_rules": {
+          "items": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Validation Rules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "display_name",
+        "category",
+        "description",
+        "icon_key",
+        "config_schema",
+        "input_ports",
+        "output_ports",
+        "execution_support"
+      ],
+      "title": "NodeSpec",
+      "type": "object"
+    },
+    "NodeType": {
+      "enum": [
+        "start",
+        "task",
+        "llm",
+        "agent",
+        "multi_agent",
+        "tool",
+        "knowledge_retrieval",
+        "code",
+        "http",
+        "condition",
+        "human",
+        "merge",
+        "loop",
+        "subflow",
+        "end"
+      ],
+      "title": "NodeType",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "一次下发给规划器与画布的完整注册表；不含任何凭证。",
+  "properties": {
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/NodeSpec"
+      },
+      "title": "Nodes",
+      "type": "array"
+    },
+    "resources": {
+      "items": {
+        "$ref": "#/$defs/CapabilityRef"
+      },
+      "title": "Resources",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "nodes"
+  ],
+  "title": "NodeRegistryDocument",
+  "type": "object"
+}

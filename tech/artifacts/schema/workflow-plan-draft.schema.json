@@ -1,0 +1,500 @@
+{
+  "$defs": {
+    "ConstantSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "constant",
+          "default": "constant",
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 12000,
+          "minLength": 0,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "title": "ConstantSource",
+      "type": "object"
+    },
+    "DataBinding": {
+      "additionalProperties": false,
+      "description": "数据传递：上游产物 → 下游输入字段；不参与拓扑排序。",
+      "properties": {
+        "binding_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Binding Id",
+          "type": "string"
+        },
+        "source": {
+          "discriminator": {
+            "mapping": {
+              "constant": "#/$defs/ConstantSource",
+              "node_output": "#/$defs/NodeOutputSource",
+              "spec_field": "#/$defs/SpecFieldSource",
+              "workflow_input": "#/$defs/WorkflowInputSource"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/NodeOutputSource"
+            },
+            {
+              "$ref": "#/$defs/SpecFieldSource"
+            },
+            {
+              "$ref": "#/$defs/WorkflowInputSource"
+            },
+            {
+              "$ref": "#/$defs/ConstantSource"
+            }
+          ],
+          "title": "Source"
+        },
+        "target": {
+          "$ref": "#/$defs/DataTarget"
+        }
+      },
+      "required": [
+        "binding_id",
+        "source",
+        "target"
+      ],
+      "title": "DataBinding",
+      "type": "object"
+    },
+    "DataTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Field",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "field"
+      ],
+      "title": "DataTarget",
+      "type": "object"
+    },
+    "NodeOutputSource": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Field",
+          "type": "string"
+        },
+        "kind": {
+          "const": "node_output",
+          "default": "node_output",
+          "title": "Kind",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "field"
+      ],
+      "title": "NodeOutputSource",
+      "type": "object"
+    },
+    "NodeType": {
+      "enum": [
+        "start",
+        "task",
+        "llm",
+        "agent",
+        "multi_agent",
+        "tool",
+        "knowledge_retrieval",
+        "code",
+        "http",
+        "condition",
+        "human",
+        "merge",
+        "loop",
+        "subflow",
+        "end"
+      ],
+      "title": "NodeType",
+      "type": "string"
+    },
+    "PlanEdge": {
+      "additionalProperties": false,
+      "description": "草案连线；端口可省略，由节点类型的注册端口推断，多端口节点必须显式指定。",
+      "properties": {
+        "source_node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Source Node Id",
+          "type": "string"
+        },
+        "source_port": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Port"
+        },
+        "target_node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Target Node Id",
+          "type": "string"
+        },
+        "target_port": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Port"
+        }
+      },
+      "required": [
+        "source_node_id",
+        "target_node_id"
+      ],
+      "title": "PlanEdge",
+      "type": "object"
+    },
+    "PlanModule": {
+      "additionalProperties": false,
+      "description": "草案中的模块分组：只声明\"哪些任务属于哪个阶段\"，内部结构由展开器生成。",
+      "properties": {
+        "module_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Module Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "stage": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Stage",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 2000,
+          "minLength": 0,
+          "title": "Summary",
+          "type": "string"
+        },
+        "task_ids": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Task Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "module_id",
+        "name",
+        "stage",
+        "task_ids"
+      ],
+      "title": "PlanModule",
+      "type": "object"
+    },
+    "PlanNode": {
+      "additionalProperties": false,
+      "description": "草案中的一个节点：只声明\"做什么\"，不要求完整配置。",
+      "properties": {
+        "config": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Config"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "node_type": {
+          "$ref": "#/$defs/NodeType"
+        },
+        "purpose": {
+          "default": "",
+          "maxLength": 2000,
+          "minLength": 0,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Task Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "node_id",
+        "node_type",
+        "name"
+      ],
+      "title": "PlanNode",
+      "type": "object"
+    },
+    "SpecFieldSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "spec_field",
+          "default": "spec_field",
+          "title": "Kind",
+          "type": "string"
+        },
+        "pointer": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Pointer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pointer"
+      ],
+      "title": "SpecFieldSource",
+      "type": "object"
+    },
+    "WorkflowInput": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "spec_revision",
+            "parameter"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "title": "WorkflowInput",
+      "type": "object"
+    },
+    "WorkflowInputSource": {
+      "additionalProperties": false,
+      "properties": {
+        "input_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Input Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "workflow_input",
+          "default": "workflow_input",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_id"
+      ],
+      "title": "WorkflowInputSource",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "一次生成草案；`declared_outputs` 与 Dify 的 `node_outputs` 同义。",
+  "properties": {
+    "data_bindings": {
+      "items": {
+        "$ref": "#/$defs/DataBinding"
+      },
+      "maxItems": 1000,
+      "title": "Data Bindings",
+      "type": "array"
+    },
+    "declared_outputs": {
+      "patternProperties": {
+        "^[A-Za-z][A-Za-z0-9_-]*$": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "type": "array"
+        }
+      },
+      "propertyNames": {
+        "maxLength": 64,
+        "minLength": 1
+      },
+      "title": "Declared Outputs",
+      "type": "object"
+    },
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/PlanEdge"
+      },
+      "maxItems": 1000,
+      "title": "Edges",
+      "type": "array"
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/WorkflowInput"
+      },
+      "maxItems": 200,
+      "title": "Inputs",
+      "type": "array"
+    },
+    "module_plan": {
+      "items": {
+        "$ref": "#/$defs/PlanModule"
+      },
+      "maxItems": 200,
+      "title": "Module Plan",
+      "type": "array"
+    },
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/PlanNode"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Nodes",
+      "type": "array"
+    },
+    "rationale": {
+      "default": "",
+      "maxLength": 2000,
+      "minLength": 0,
+      "title": "Rationale",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "nodes"
+  ],
+  "title": "WorkflowPlanDraft",
+  "type": "object"
+}

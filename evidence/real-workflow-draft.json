@@ -1,0 +1,60 @@
+{
+  "stages": [
+    {
+      "stage": "REAL planning",
+      "elapsed_s": 15.2,
+      "tasks": 14,
+      "assumptions": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "usage": {
+        "prompt_tokens": 3009,
+        "completion_tokens": 3747,
+        "total_tokens": 6756
+      }
+    },
+    {
+      "stage": "REAL workflow draft",
+      "elapsed_s": 3.1,
+      "valid": true,
+      "issues": [],
+      "nodes": [
+        "start",
+        "merge_all",
+        "module_foundation",
+        "module_core",
+        "module_integration",
+        "module_ui",
+        "module_delivery",
+        "end"
+      ],
+      "modules": [
+        "module_foundation",
+        "module_core",
+        "module_integration",
+        "module_ui",
+        "module_delivery"
+      ]
+    },
+    {
+      "stage": "apply",
+      "workflow_id": "820e21d5-a035-5efb-9055-a491144d8cf3",
+      "revision": 1
+    },
+    {
+      "stage": "REAL modify",
+      "elapsed_s": 0.0,
+      "status": 422,
+      "error": "VALIDATION_FAILED"
+    },
+    {
+      "stage": "REAL modify with feedback",
+      "elapsed_s": 2.8,
+      "valid": true,
+      "nodes": 7,
+      "modules": 5
+    }
+  ]
+}

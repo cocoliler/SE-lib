@@ -1,0 +1,2889 @@
+{
+  "$defs": {
+    "AgentConfig": {
+      "additionalProperties": false,
+      "description": "多步自主决策的声明；本阶段不实现 Agent Runtime，只保留执行契约。",
+      "properties": {
+        "agent_ref": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Agent Ref",
+          "type": "string"
+        },
+        "expected_outputs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Expected Outputs",
+          "type": "array"
+        },
+        "instruction": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Instruction",
+          "type": "string"
+        },
+        "max_iterations": {
+          "default": 10,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Max Iterations",
+          "type": "integer"
+        },
+        "model_ref": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Ref"
+        },
+        "permission_policy": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Permission Policy",
+          "type": "array"
+        },
+        "timeout_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout S"
+        },
+        "token_budget": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Token Budget"
+        },
+        "tool_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Tool Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "agent_ref",
+        "instruction"
+      ],
+      "title": "AgentConfig",
+      "type": "object"
+    },
+    "AgentNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/AgentConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "agent",
+          "default": "agent",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "AgentNode",
+      "type": "object"
+    },
+    "CodeConfig": {
+      "additionalProperties": false,
+      "description": "受控代码执行：只登记语言与源码，执行由执行器在沙箱内完成。\n\n这里只声明\"跑什么\"，不引入插件框架；源码不进入工作流 JSON 的凭证面，\n超时与权限仍由节点执行策略约束。",
+      "properties": {
+        "language": {
+          "enum": [
+            "python",
+            "javascript"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "timeout_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout S"
+        }
+      },
+      "required": [
+        "language",
+        "source"
+      ],
+      "title": "CodeConfig",
+      "type": "object"
+    },
+    "CodeNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/CodeConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "code",
+          "default": "code",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "CodeNode",
+      "type": "object"
+    },
+    "ConditionConfig": {
+      "additionalProperties": false,
+      "description": "受限条件表达式；校验器拒绝不支持的写法，不执行任何用户或模型生成的代码。",
+      "properties": {
+        "expression": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Expression",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "title": "ConditionConfig",
+      "type": "object"
+    },
+    "ConditionNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/ConditionConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "condition",
+          "default": "condition",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "ConditionNode",
+      "type": "object"
+    },
+    "ConstantSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "constant",
+          "default": "constant",
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 12000,
+          "minLength": 0,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "title": "ConstantSource",
+      "type": "object"
+    },
+    "ControlEdge": {
+      "additionalProperties": false,
+      "description": "执行顺序与控制流；source_port/target_port 必须出现在节点注册的端口里。",
+      "properties": {
+        "source_node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Source Node Id",
+          "type": "string"
+        },
+        "source_port": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Source Port",
+          "type": "string"
+        },
+        "target_node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Target Node Id",
+          "type": "string"
+        },
+        "target_port": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Target Port",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_node_id",
+        "target_node_id",
+        "source_port",
+        "target_port"
+      ],
+      "title": "ControlEdge",
+      "type": "object"
+    },
+    "DataBinding": {
+      "additionalProperties": false,
+      "description": "数据传递：上游产物 → 下游输入字段；不参与拓扑排序。",
+      "properties": {
+        "binding_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Binding Id",
+          "type": "string"
+        },
+        "source": {
+          "discriminator": {
+            "mapping": {
+              "constant": "#/$defs/ConstantSource",
+              "node_output": "#/$defs/NodeOutputSource",
+              "spec_field": "#/$defs/SpecFieldSource",
+              "workflow_input": "#/$defs/WorkflowInputSource"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/NodeOutputSource"
+            },
+            {
+              "$ref": "#/$defs/SpecFieldSource"
+            },
+            {
+              "$ref": "#/$defs/WorkflowInputSource"
+            },
+            {
+              "$ref": "#/$defs/ConstantSource"
+            }
+          ],
+          "title": "Source"
+        },
+        "target": {
+          "$ref": "#/$defs/DataTarget"
+        }
+      },
+      "required": [
+        "binding_id",
+        "source",
+        "target"
+      ],
+      "title": "DataBinding",
+      "type": "object"
+    },
+    "DataTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Field",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "field"
+      ],
+      "title": "DataTarget",
+      "type": "object"
+    },
+    "Deliverable": {
+      "additionalProperties": false,
+      "description": "任务产出的可引用成果；id 在其所属任务内唯一。",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "Deliverable",
+      "type": "object"
+    },
+    "EndConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/WorkflowOutput"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        }
+      },
+      "title": "EndConfig",
+      "type": "object"
+    },
+    "EndNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/EndConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "end",
+          "default": "end",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "EndNode",
+      "type": "object"
+    },
+    "ExecutionPolicy": {
+      "additionalProperties": false,
+      "description": "节点级执行策略；预算与权限显式声明，不从结构推断。",
+      "properties": {
+        "budget_tokens": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budget Tokens"
+        },
+        "permission": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Permission",
+          "type": "array"
+        },
+        "retry": {
+          "default": 0,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Retry",
+          "type": "integer"
+        },
+        "timeout_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout S"
+        }
+      },
+      "title": "ExecutionPolicy",
+      "type": "object"
+    },
+    "HttpConfig": {
+      "additionalProperties": false,
+      "description": "调用外部 API：方法、地址与模板化请求体。\n\n凭证不写进工作流：需要鉴权时由执行器按引用解析，\n这里只声明结构与超时。",
+      "properties": {
+        "body_template": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body Template"
+        },
+        "headers": {
+          "additionalProperties": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Headers",
+          "type": "object"
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "timeout_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout S"
+        },
+        "url": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "url"
+      ],
+      "title": "HttpConfig",
+      "type": "object"
+    },
+    "HttpNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/HttpConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "http",
+          "default": "http",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "HttpNode",
+      "type": "object"
+    },
+    "HumanConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "options": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Options",
+          "type": "array"
+        },
+        "prompt": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Prompt",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "title": "HumanConfig",
+      "type": "object"
+    },
+    "HumanNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/HumanConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "human",
+          "default": "human",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "HumanNode",
+      "type": "object"
+    },
+    "KnowledgeRetrievalConfig": {
+      "additionalProperties": false,
+      "description": "知识库检索：只声明检索目标、查询模板与返回条数。\n\n知识库本身通过稳定引用指向已登记能力；凭证与索引细节不写进工作流 JSON。",
+      "properties": {
+        "knowledge_ref": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Knowledge Ref",
+          "type": "string"
+        },
+        "output_schema": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Schema"
+        },
+        "query_template": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Query Template",
+          "type": "string"
+        },
+        "timeout_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout S"
+        },
+        "top_k": {
+          "default": 5,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Top K",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "knowledge_ref",
+        "query_template"
+      ],
+      "title": "KnowledgeRetrievalConfig",
+      "type": "object"
+    },
+    "KnowledgeRetrievalNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/KnowledgeRetrievalConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "knowledge_retrieval",
+          "default": "knowledge_retrieval",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "KnowledgeRetrievalNode",
+      "type": "object"
+    },
+    "LLMConfig": {
+      "additionalProperties": false,
+      "description": "单次或明确限定的模型推理，不承担自主工具选择。",
+      "properties": {
+        "generation_parameters": {
+          "additionalProperties": true,
+          "title": "Generation Parameters",
+          "type": "object"
+        },
+        "model_ref": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Model Ref",
+          "type": "string"
+        },
+        "output_schema": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Schema"
+        },
+        "prompt_template": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Prompt Template",
+          "type": "string"
+        },
+        "system_prompt": {
+          "default": "",
+          "maxLength": 12000,
+          "minLength": 0,
+          "title": "System Prompt",
+          "type": "string"
+        },
+        "timeout_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout S"
+        }
+      },
+      "required": [
+        "model_ref",
+        "prompt_template"
+      ],
+      "title": "LLMConfig",
+      "type": "object"
+    },
+    "LLMNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/LLMConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "llm",
+          "default": "llm",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "LLMNode",
+      "type": "object"
+    },
+    "LoopConfig": {
+      "additionalProperties": false,
+      "description": "有界循环：循环体是一个模块，节点自身不产生回边。\n\n`times` 按固定次数执行；`for_each` 从输入字段读取集合逐项执行。\n轮次上限与模块引用由校验器检查，实际调度属于第三部分执行器。",
+      "properties": {
+        "item_field": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Item Field"
+        },
+        "iterations": {
+          "default": 3,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Iterations",
+          "type": "integer"
+        },
+        "mode": {
+          "$ref": "#/$defs/LoopMode",
+          "default": "times"
+        },
+        "module_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Module Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "module_id"
+      ],
+      "title": "LoopConfig",
+      "type": "object"
+    },
+    "LoopMode": {
+      "description": "有界迭代的两种驱动方式：固定次数，或按输入集合逐项执行。",
+      "enum": [
+        "times",
+        "for_each"
+      ],
+      "title": "LoopMode",
+      "type": "string"
+    },
+    "LoopNode": {
+      "additionalProperties": false,
+      "description": "有界循环节点：循环体引用 `modules` 中的一个模块，不是图上的回边。",
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/LoopConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "loop",
+          "default": "loop",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "LoopNode",
+      "type": "object"
+    },
+    "MergeConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "strategy": {
+          "$ref": "#/$defs/MergeStrategy"
+        }
+      },
+      "required": [
+        "strategy"
+      ],
+      "title": "MergeConfig",
+      "type": "object"
+    },
+    "MergeNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/MergeConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "merge",
+          "default": "merge",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "MergeNode",
+      "type": "object"
+    },
+    "MergeStrategy": {
+      "enum": [
+        "all",
+        "any",
+        "first_success"
+      ],
+      "title": "MergeStrategy",
+      "type": "string"
+    },
+    "MultiAgentConfig": {
+      "additionalProperties": false,
+      "description": "多角色协同任务：由协调者把目标分派给一组已登记 Agent。\n\n本阶段只定义执行契约；实际调度、轮次与预算约束由第三部分执行器负责。",
+      "properties": {
+        "agent_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Agent Refs",
+          "type": "array"
+        },
+        "coordinator_ref": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coordinator Ref"
+        },
+        "expected_outputs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Expected Outputs",
+          "type": "array"
+        },
+        "instruction": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Instruction",
+          "type": "string"
+        },
+        "max_rounds": {
+          "default": 3,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Max Rounds",
+          "type": "integer"
+        },
+        "token_budget": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Token Budget"
+        }
+      },
+      "required": [
+        "instruction",
+        "agent_refs"
+      ],
+      "title": "MultiAgentConfig",
+      "type": "object"
+    },
+    "MultiAgentNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/MultiAgentConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "multi_agent",
+          "default": "multi_agent",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "MultiAgentNode",
+      "type": "object"
+    },
+    "NodeOutputSource": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Field",
+          "type": "string"
+        },
+        "kind": {
+          "const": "node_output",
+          "default": "node_output",
+          "title": "Kind",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "field"
+      ],
+      "title": "NodeOutputSource",
+      "type": "object"
+    },
+    "Port": {
+      "additionalProperties": false,
+      "properties": {
+        "field_types": {
+          "additionalProperties": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "title": "Field Types",
+          "type": "object"
+        },
+        "fields": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Fields",
+          "type": "array"
+        },
+        "port": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Port",
+          "type": "string"
+        }
+      },
+      "required": [
+        "port"
+      ],
+      "title": "Port",
+      "type": "object"
+    },
+    "ResourceBinding": {
+      "additionalProperties": false,
+      "description": "模型、工具、Agent 或知识库能力挂载；不参与拓扑，也不隐式授予权限。",
+      "properties": {
+        "binding_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Binding Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "model",
+            "tool",
+            "agent",
+            "knowledge"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "ref": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "binding_id",
+        "node_id",
+        "kind",
+        "ref"
+      ],
+      "title": "ResourceBinding",
+      "type": "object"
+    },
+    "SpecFieldSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "spec_field",
+          "default": "spec_field",
+          "title": "Kind",
+          "type": "string"
+        },
+        "pointer": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Pointer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pointer"
+      ],
+      "title": "SpecFieldSource",
+      "type": "object"
+    },
+    "StartConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/WorkflowInput"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        }
+      },
+      "title": "StartConfig",
+      "type": "object"
+    },
+    "StartNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/StartConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "start",
+          "default": "start",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "StartNode",
+      "type": "object"
+    },
+    "SubflowConfig": {
+      "additionalProperties": false,
+      "description": "主工作流里的模块入口；展开后是 `WorkflowDefinition.modules` 中的子工作流。",
+      "properties": {
+        "module_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Module Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 2000,
+          "minLength": 0,
+          "title": "Summary",
+          "type": "string"
+        },
+        "task_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Task Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "module_id",
+        "name"
+      ],
+      "title": "SubflowConfig",
+      "type": "object"
+    },
+    "SubflowNode": {
+      "additionalProperties": false,
+      "description": "模块折叠节点：主画布上是单个节点，点击后展开对应子工作流。",
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/SubflowConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "subflow",
+          "default": "subflow",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "SubflowNode",
+      "type": "object"
+    },
+    "TaskConfig": {
+      "additionalProperties": false,
+      "description": "兼容现有 Task 的工程语义；assigned_role 只是建议角色，不等于真实执行器。",
+      "properties": {
+        "acceptance_criteria": {
+          "items": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Acceptance Criteria",
+          "type": "array"
+        },
+        "assigned_role": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Assigned Role",
+          "type": "string"
+        },
+        "deliverables": {
+          "items": {
+            "$ref": "#/$defs/Deliverable"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Deliverables",
+          "type": "array"
+        },
+        "description": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "priority": {
+          "$ref": "#/$defs/TaskPriority"
+        }
+      },
+      "required": [
+        "description",
+        "assigned_role",
+        "priority",
+        "deliverables",
+        "acceptance_criteria"
+      ],
+      "title": "TaskConfig",
+      "type": "object"
+    },
+    "TaskNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/TaskConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "task",
+          "default": "task",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "TaskNode",
+      "type": "object"
+    },
+    "TaskPriority": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "title": "TaskPriority",
+      "type": "string"
+    },
+    "ToolConfig": {
+      "additionalProperties": false,
+      "description": "确定性工具调用；tool_ref 必须指向注册中心里的能力。",
+      "properties": {
+        "argument_bindings": {
+          "additionalProperties": true,
+          "title": "Argument Bindings",
+          "type": "object"
+        },
+        "output_schema": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Schema"
+        },
+        "retry_policy": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retry Policy"
+        },
+        "timeout_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout S"
+        },
+        "tool_ref": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Tool Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool_ref"
+      ],
+      "title": "ToolConfig",
+      "type": "object"
+    },
+    "ToolNode": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/ToolConfig"
+        },
+        "execution_policy": {
+          "$ref": "#/$defs/ExecutionPolicy"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "locked_fields": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Locked Fields",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 200,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "requirement_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Requirement Refs",
+          "type": "array"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        },
+        "type": {
+          "const": "tool",
+          "default": "tool",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "config"
+      ],
+      "title": "ToolNode",
+      "type": "object"
+    },
+    "WorkflowInput": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "spec_revision",
+            "parameter"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "title": "WorkflowInput",
+      "type": "object"
+    },
+    "WorkflowInputSource": {
+      "additionalProperties": false,
+      "properties": {
+        "input_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Input Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "workflow_input",
+          "default": "workflow_input",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_id"
+      ],
+      "title": "WorkflowInputSource",
+      "type": "object"
+    },
+    "WorkflowModule": {
+      "additionalProperties": false,
+      "description": "主工作流上的一个模块（子工作流）。\n\n模块自带 start/end 与内部依赖，画布点击 `subflow` 节点即可下钻查看；\nP1 只允许一层模块，模块内部再嵌模块由校验器拒绝，避免一次展开成上百个节点。",
+      "properties": {
+        "data_bindings": {
+          "items": {
+            "$ref": "#/$defs/DataBinding"
+          },
+          "maxItems": 1000,
+          "title": "Data Bindings",
+          "type": "array"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/ControlEdge"
+          },
+          "maxItems": 1000,
+          "title": "Edges",
+          "type": "array"
+        },
+        "module_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Module Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "nodes": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "agent": "#/$defs/AgentNode",
+                "code": "#/$defs/CodeNode",
+                "condition": "#/$defs/ConditionNode",
+                "end": "#/$defs/EndNode",
+                "http": "#/$defs/HttpNode",
+                "human": "#/$defs/HumanNode",
+                "knowledge_retrieval": "#/$defs/KnowledgeRetrievalNode",
+                "llm": "#/$defs/LLMNode",
+                "loop": "#/$defs/LoopNode",
+                "merge": "#/$defs/MergeNode",
+                "multi_agent": "#/$defs/MultiAgentNode",
+                "start": "#/$defs/StartNode",
+                "subflow": "#/$defs/SubflowNode",
+                "task": "#/$defs/TaskNode",
+                "tool": "#/$defs/ToolNode"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/StartNode"
+              },
+              {
+                "$ref": "#/$defs/TaskNode"
+              },
+              {
+                "$ref": "#/$defs/LLMNode"
+              },
+              {
+                "$ref": "#/$defs/AgentNode"
+              },
+              {
+                "$ref": "#/$defs/MultiAgentNode"
+              },
+              {
+                "$ref": "#/$defs/ToolNode"
+              },
+              {
+                "$ref": "#/$defs/KnowledgeRetrievalNode"
+              },
+              {
+                "$ref": "#/$defs/CodeNode"
+              },
+              {
+                "$ref": "#/$defs/HttpNode"
+              },
+              {
+                "$ref": "#/$defs/ConditionNode"
+              },
+              {
+                "$ref": "#/$defs/HumanNode"
+              },
+              {
+                "$ref": "#/$defs/MergeNode"
+              },
+              {
+                "$ref": "#/$defs/LoopNode"
+              },
+              {
+                "$ref": "#/$defs/SubflowNode"
+              },
+              {
+                "$ref": "#/$defs/EndNode"
+              }
+            ]
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "resource_bindings": {
+          "items": {
+            "$ref": "#/$defs/ResourceBinding"
+          },
+          "maxItems": 1000,
+          "title": "Resource Bindings",
+          "type": "array"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 2000,
+          "minLength": 0,
+          "title": "Summary",
+          "type": "string"
+        },
+        "task_refs": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Task Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "module_id",
+        "name",
+        "nodes",
+        "edges"
+      ],
+      "title": "WorkflowModule",
+      "type": "object"
+    },
+    "WorkflowOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "source_field": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Source Field",
+          "type": "string"
+        },
+        "source_node_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "title": "Source Node Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "source_node_id",
+        "source_field"
+      ],
+      "title": "WorkflowOutput",
+      "type": "object"
+    },
+    "WorkflowType": {
+      "description": "构建期主线与运行期视图；类型由创建请求显式选择，并参与 workflow_id 身份。",
+      "enum": [
+        "software_development",
+        "application_runtime"
+      ],
+      "title": "WorkflowType",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "工作流草稿或冻结版本；业务内容与画布布局分开保存。",
+  "properties": {
+    "data_bindings": {
+      "items": {
+        "$ref": "#/$defs/DataBinding"
+      },
+      "maxItems": 1000,
+      "title": "Data Bindings",
+      "type": "array"
+    },
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/ControlEdge"
+      },
+      "maxItems": 1000,
+      "title": "Edges",
+      "type": "array"
+    },
+    "execution_policy": {
+      "additionalProperties": true,
+      "title": "Execution Policy",
+      "type": "object"
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/WorkflowInput"
+      },
+      "maxItems": 200,
+      "title": "Inputs",
+      "type": "array"
+    },
+    "modules": {
+      "items": {
+        "$ref": "#/$defs/WorkflowModule"
+      },
+      "maxItems": 200,
+      "title": "Modules",
+      "type": "array"
+    },
+    "nodes": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "agent": "#/$defs/AgentNode",
+            "code": "#/$defs/CodeNode",
+            "condition": "#/$defs/ConditionNode",
+            "end": "#/$defs/EndNode",
+            "http": "#/$defs/HttpNode",
+            "human": "#/$defs/HumanNode",
+            "knowledge_retrieval": "#/$defs/KnowledgeRetrievalNode",
+            "llm": "#/$defs/LLMNode",
+            "loop": "#/$defs/LoopNode",
+            "merge": "#/$defs/MergeNode",
+            "multi_agent": "#/$defs/MultiAgentNode",
+            "start": "#/$defs/StartNode",
+            "subflow": "#/$defs/SubflowNode",
+            "task": "#/$defs/TaskNode",
+            "tool": "#/$defs/ToolNode"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/StartNode"
+          },
+          {
+            "$ref": "#/$defs/TaskNode"
+          },
+          {
+            "$ref": "#/$defs/LLMNode"
+          },
+          {
+            "$ref": "#/$defs/AgentNode"
+          },
+          {
+            "$ref": "#/$defs/MultiAgentNode"
+          },
+          {
+            "$ref": "#/$defs/ToolNode"
+          },
+          {
+            "$ref": "#/$defs/KnowledgeRetrievalNode"
+          },
+          {
+            "$ref": "#/$defs/CodeNode"
+          },
+          {
+            "$ref": "#/$defs/HttpNode"
+          },
+          {
+            "$ref": "#/$defs/ConditionNode"
+          },
+          {
+            "$ref": "#/$defs/HumanNode"
+          },
+          {
+            "$ref": "#/$defs/MergeNode"
+          },
+          {
+            "$ref": "#/$defs/LoopNode"
+          },
+          {
+            "$ref": "#/$defs/SubflowNode"
+          },
+          {
+            "$ref": "#/$defs/EndNode"
+          }
+        ]
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Nodes",
+      "type": "array"
+    },
+    "outputs": {
+      "items": {
+        "$ref": "#/$defs/WorkflowOutput"
+      },
+      "maxItems": 200,
+      "title": "Outputs",
+      "type": "array"
+    },
+    "plan_revision_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Plan Revision Id"
+    },
+    "project_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Project Id"
+    },
+    "resource_bindings": {
+      "items": {
+        "$ref": "#/$defs/ResourceBinding"
+      },
+      "maxItems": 1000,
+      "title": "Resource Bindings",
+      "type": "array"
+    },
+    "revision": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "spec_revision_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Spec Revision Id"
+    },
+    "workflow_id": {
+      "format": "uuid",
+      "title": "Workflow Id",
+      "type": "string"
+    },
+    "workflow_type": {
+      "$ref": "#/$defs/WorkflowType"
+    }
+  },
+  "required": [
+    "workflow_id",
+    "workflow_type",
+    "nodes",
+    "edges"
+  ],
+  "title": "WorkflowDefinition",
+  "type": "object"
+}

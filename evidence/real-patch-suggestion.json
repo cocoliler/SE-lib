@@ -1,0 +1,15 @@
+{
+  "elapsed_s": 0.9,
+  "status": 200,
+  "operations": [
+    {
+      "op": "rename_node",
+      "scope": "module:module_foundation",
+      "node_id": "T01",
+      "name": "需求澄清"
+    }
+  ],
+  "rationale": "将基础模块首个任务 T01 明确命名为“需求澄清”，先澄清房间目录、数据模型与角色权限等需求边界，避免后续核心预约与审批开发返工。",
+  "applied_revision": 3,
+  "workflow_id": "820e21d5-a035-5efb-9055-a491144d8cf3"
+}
