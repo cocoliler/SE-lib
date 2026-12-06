@@ -9,10 +9,12 @@
 * 省略端口按注册表推断，多端口节点必须显式指定；
 * 非 task 节点配置以 `NodeSpec.default_config` 为底座，缺必需字段时按 `config_schema`
   报字段级缺陷；`modify` 只允许在真实模型模式下把反馈交给模型；
-* 预览不落库；应用要求校验通过，且同一草案只能应用一次。
+* 预览不落库；应用要求校验通过。同一份草案重复应用是幂等的；同一计划版本、
+  同一类型已有另一份草稿时，应用会用新草案覆盖它，保留草稿身份与冻结版本历史。
 
 `workflow_id` 由草案内容、项目与计划版本散列得到，同一草案得到同一身份；客户端
-不能指定身份、`input_hash` 或校验结果。
+不能指定身份、`input_hash` 或校验结果。覆盖已有草稿时改用该草稿的身份，保证
+`definition.workflow_id` 与行 ID、`input_hash` 一致。
 """
 
 from __future__ import annotations
@@ -640,10 +642,13 @@ def expand_draft(
     plan_revision_id,
     draft: WorkflowPlanDraft,
     workflow_type: WorkflowType = WorkflowType.SOFTWARE_DEVELOPMENT,
+    workflow_id: uuid.UUID | None = None,
 ):
     """展开草案并校验；返回 (definition, validation, requirement_ids)。
 
     `workflow_type` 参与 identity：同一草案可以分别展开成构建期与运行期草稿。
+    `workflow_id` 只在覆盖既有草稿时传入：沿用该草稿的身份，让定义、行 ID 与
+    `input_hash` 保持一致；不传时按内容散列生成。
     """
 
     plan, _, requirement_ids = _resolve_scope(session, project_id, plan_revision_id)
@@ -666,7 +671,7 @@ def expand_draft(
         }
     )
     definition = WorkflowDefinition(
-        workflow_id=uuid.uuid5(uuid.NAMESPACE_URL, f"flowstudio-workflow-plan:{digest}"),
+        workflow_id=workflow_id or uuid.uuid5(uuid.NAMESPACE_URL, f"flowstudio-workflow-plan:{digest}"),
         project_id=uuid.UUID(project_id),
         spec_revision_id=uuid.UUID(str(plan.spec_revision_id)),
         plan_revision_id=uuid.UUID(str(plan_revision_id)),
@@ -708,19 +713,37 @@ def apply_draft(
     )
     if not validation.valid:
         raise validation_failed("草案未通过结构与配置校验，不能应用", validation.errors)
-    if repos.workflow_exists(session, str(definition.workflow_id)) or repos.workflow_for_plan(
+    # 同一份草案重复应用是幂等的：直接打开既有草稿，不再报「已经应用过」。
+    if repos.workflow_exists(session, str(definition.workflow_id)):
+        row = repos.get_workflow_row(session, str(definition.workflow_id))
+        return repos.workflow_draft_model(row)
+    existing = repos.workflow_for_plan(
         session, str(request.plan_revision_id), definition.workflow_type
-    ):
-        raise validation_failed(
-            "该草案已经应用过",
-            [
-                make_issue(
-                    IssueCode.DUPLICATE_ID,
-                    "/draft",
-                    f"工作流 {definition.workflow_id} 已存在",
-                    "直接读取既有草稿，或修改草案后再应用",
-                )
-            ],
+    )
+    if existing is not None:
+        # 同一计划版本、同一类型只保留一份草稿：新草案覆盖它，沿用草稿身份，
+        # 已冻结的版本历史仍挂在这个 workflow_id 上。
+        definition, validation, requirement_ids = expand_draft(
+            session,
+            project_id,
+            request.plan_revision_id,
+            request.draft,
+            definition.workflow_type,
+            workflow_id=uuid.UUID(existing.id),
+        )
+        current = repos.workflow_draft_model(existing)
+        # 覆盖后再次应用同一份草案：内容一致就直接返回，不再白占一个版本号。
+        if current.definition.model_dump(mode="json", by_alias=True, exclude={"revision"}) == \
+                definition.model_dump(mode="json", by_alias=True, exclude={"revision"}):
+            return current
+        return repos.save_workflow_row(
+            session,
+            existing,
+            expected_revision=existing.revision,
+            definition=definition,
+            validation=validation,
+            requirement_ids=requirement_ids,
+            name=request.name,
         )
     row = repos.create_workflow_row(
         session,

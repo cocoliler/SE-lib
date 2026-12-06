@@ -108,8 +108,8 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     }, label), '找不到按钮：' + label);
   };
   /**
-   * 在指定容器内点击按钮。顶部工作区页签与计划区视图切换器都叫「工作流」，
-   * 不限定范围会点到页签上，跳离计划画布。
+   * 在指定容器内点击按钮。计划区切换器里的「任务画布」与「工作流」是两个不同视图，
+   * 不限定范围会点到同名的其他按钮上。
    */
   const clickIn = async (selector, label) => {
     assert.ok(await evaluate((target, name) => {
@@ -196,7 +196,7 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
     await until(() => evaluate(() => document.querySelector('.project-content .tabs button[aria-current]')?.textContent === '任务规划'),
       '编排后自动切换到任务规划');
     await until(() => evaluate(() => [...document.querySelectorAll('.switcher button')]
-      .find((button) => button.textContent === '工作流')?.getAttribute('aria-pressed') === 'true'), '编排后自动切换到工作流视图');
+      .find((button) => button.textContent === '任务画布')?.getAttribute('aria-pressed') === 'true'), '编排后自动切换到任务画布');
     await click('保存计划版本');
     await text('命名计划版本');
     // 弹窗必须真的盖在画布上方，而不只是存在于 DOM 里。
@@ -408,7 +408,7 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
   await click('重新编排');
   await text('2 个并行批次');
   await click('关闭任务详情');
-  await clickIn('.switcher', '工作流');
+  await clickIn('.switcher', '任务画布');
   await until(() => evaluate(() => document.querySelectorAll('.react-flow__node-task').length === 3), '三个任务节点');
   await until(() => evaluate(() => !!document.querySelector('.task-navigator')), '画布任务索引');
   await evaluate(() => {
@@ -423,6 +423,10 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
   await click('任务索引');
   assert.equal(await evaluate(() => !!document.querySelector('.task-navigator')), false);
   await click('任务索引');
+  await clickIn('.switcher', '工作流');
+  await until(() => evaluate(() => !!document.querySelector('.workflow-panel')), '任务规划内的工作流编辑器');
+  assert.equal(await evaluate(() => document.querySelector('.project-content .tabs button[aria-current]')?.textContent), '任务规划');
+  await clickIn('.switcher', '任务画布');
   await click('深色外观');
   assert.equal(await evaluate(() => document.querySelector('.application').dataset.theme), 'dark');
   assert.equal(await evaluate(() => localStorage.getItem('flowstudio.theme')), 'dark');
@@ -522,7 +526,7 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
   assert.equal(await evaluate(() => !!document.querySelector('[aria-label="注释详情"]')), false);
   await click('任务列表');
   await click('任务 A');
-  await clickIn('.switcher', '工作流');
+  await clickIn('.switcher', '任务画布');
   await text('任务详情');
   const noteDrag = await until(() => evaluate(async () => {
     await new Promise(requestAnimationFrame);
@@ -587,7 +591,7 @@ test('浏览器中的空项目、规格、任务、依赖、快照和 PNG', { ti
   await text('规格已通过基础校验');
   await click('任务规划');
   await text('编排有效');
-  await clickIn('.switcher', '工作流');
+  await clickIn('.switcher', '任务画布');
   await until(() => evaluate(() => document.querySelectorAll('.react-flow__node-note').length === 1), '布局和注释恢复');
   assert.equal(await evaluate((selector) => document.querySelector(selector).value, noteInput), '拖动与画布持久化验证');
   await evaluate((selector) => document.querySelector(selector).focus(), noteInput);

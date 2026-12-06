@@ -806,6 +806,15 @@ export function WorkflowPanel({ projectId, theme, notice }: Props) {
 
   async function applyPlanDraft() {
     if (!binding?.projectId || !planPreview || !previewRevision) return;
+    // 同一计划版本、同一类型只保留一份草稿：已存在时应用等于覆盖，先确认再动。
+    const openDraftRevision = draft && draft.plan_revision_id === previewRevision
+      && draft.workflow_type === workflowType ? draft.revision : null;
+    const listedRevision = serverDrafts.find((item) => item.plan_revision_id === previewRevision
+      && item.workflow_type === workflowType)?.revision ?? null;
+    const overwriting = openDraftRevision ?? listedRevision;
+    if (overwriting !== null && !window.confirm(
+      '该计划版本已有草稿 v' + overwriting + '，应用会用新草案覆盖其内容（已冻结的版本保留）。确定继续？',
+    )) return;
     setBusy(true);
     setError('');
     setIssues([]);
@@ -824,7 +833,12 @@ export function WorkflowPanel({ projectId, theme, notice }: Props) {
       resetSelection();
       resetHistory();
       rememberWorkflow(projectId, applied.workflow_type, applied.id);
-      notice('草案已应用为草稿 v' + applied.revision);
+      notice(overwriting === null
+        ? '草案已应用为草稿 v' + applied.revision
+        : applied.revision === overwriting
+          ? '新草案与此前应用的内容一致，草稿仍为 v' + applied.revision
+          : '已用新草案覆盖草稿，当前为 v' + applied.revision);
+      setServerDrafts(await fetchDraftList(api, binding.projectId));
       await refreshVersions(applied.id);
     } catch (failure) {
       fail(failure);

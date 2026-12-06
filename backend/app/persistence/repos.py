@@ -893,21 +893,32 @@ def save_workflow_row(
     expected_revision: int,
     definition: WorkflowDefinition,
     validation: WorkflowValidationReport,
+    requirement_ids: Iterable[str] | None = None,
+    name: str | None = None,
 ) -> WorkflowDraft:
-    """CAS 更新草稿；定义、报告与 hash 永远由服务端重算后写入。"""
+    """CAS 更新草稿；定义、报告与 hash 永远由服务端重算后写入。
+
+    `requirement_ids` 与 `name` 只在传入时覆盖，供「用计划草案覆盖现有草稿」复用；
+    普通保存草稿不动来源信息与名称。
+    """
 
     if row.revision != expected_revision:
         raise revision_conflict(row.revision)
+    values: dict[str, Any] = {
+        "definition_json": dump(definition.model_dump(mode="json", by_alias=True)),
+        "validation_json": dump(validation.model_dump(mode="json")),
+        "input_hash": validation.input_hash,
+        "revision": expected_revision + 1,
+        "updated_at": to_iso(),
+    }
+    if requirement_ids is not None:
+        values["requirement_ids_json"] = dump(sorted(requirement_ids))
+    if name is not None:
+        values["name"] = name
     result = session.execute(
         update(WorkflowRow)
         .where(WorkflowRow.id == row.id, WorkflowRow.revision == expected_revision)
-        .values(
-            definition_json=dump(definition.model_dump(mode="json", by_alias=True)),
-            validation_json=dump(validation.model_dump(mode="json")),
-            input_hash=validation.input_hash,
-            revision=expected_revision + 1,
-            updated_at=to_iso(),
-        )
+        .values(**values)
     )
     if result.rowcount != 1:  # pragma: no cover - 并发保护
         session.refresh(row)

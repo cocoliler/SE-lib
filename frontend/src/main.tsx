@@ -268,7 +268,7 @@ function App() {
               <button className="primary" disabled={!!initial.error} onClick={openCreate}>创建项目</button>
               <button disabled={!!initial.error} title={meetingRoomPresetName} onClick={createExample}>从示例创建</button>
             </div>}
-            <ol className="start-flow" aria-label="项目流程"><li>设计规格</li><li>任务规划</li><li>工作流</li></ol>
+            <ol className="start-flow" aria-label="项目流程"><li>设计规格</li><li>任务规划 · 任务画布 / 工作流</li></ol>
           </section>
         </div></WorkspaceColumns></div>}
     </main>
@@ -282,8 +282,9 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
   sidebar: SidebarProps;
   notice(message: string): void;
 }) {
-  const [tab, setTab] = useState<'spec' | 'plan' | 'workflow' | 'history'>('spec');
-  const [view, setView] = useState<'list' | 'canvas'>('list');
+  const [tab, setTab] = useState<'spec' | 'plan' | 'history'>('spec');
+  // canvas 是原任务依赖画布；workflow 是工作流编辑器，二者都在「任务规划」内切换。
+  const [view, setView] = useState<'list' | 'canvas' | 'workflow'>('list');
   const [showNavigator, setShowNavigator] = useState(() => window.matchMedia('(min-width: 1180px)').matches);
   const [locateRequest, setLocateRequest] = useState<{ id: string } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -350,6 +351,10 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
     .map(({ path, message }) => ({ path: path.slice(taskIssuePrefix.length), message })) : [];
   const planIssues = assessment.issues.filter(({ path }) => !/^\/tasks\/\d+(\/|$)/.test(path));
   const readonly = !!history || !!revision;
+  // 工作流编辑器只对应当前项目草稿；查看历史快照或服务端版本时退回任务画布。
+  useEffect(() => {
+    if (readonly && view === 'workflow') setView('canvas');
+  }, [readonly, view]);
 
   function navigate(next: typeof tab) {
     fileRequest.current++;
@@ -491,7 +496,6 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
           <button aria-current={tab === 'spec' ? 'page' : undefined} onClick={() => navigate('spec')}>设计规格</button>
           <button aria-current={tab === 'plan' ? 'page' : undefined} disabled={!project.workspace.spec || !!validateSpec(project.workspace.spec).length}
             onClick={() => navigate('plan')}>任务规划</button>
-          <button aria-current={tab === 'workflow' ? 'page' : undefined} onClick={() => navigate('workflow')}>工作流</button>
           <button aria-current={tab === 'history' ? 'page' : undefined} onClick={() => navigate('history')}>本地历史</button>
         </nav>
         <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(event) => {
@@ -520,7 +524,6 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
               <button className="primary" onClick={() => changeSpec(emptySpec())}>填写规格</button>
             </Empty>}
         </>}
-        {tab === 'workflow' && !candidate && <WorkflowPanel projectId={project.id} theme={theme} notice={notice} />}
         {tab === 'history' && <section className="panel history">
           <div className="panel-title">
             <div><h2>本地历史</h2><span className="muted">保留最近 30 个快照</span></div>
@@ -546,8 +549,8 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
             </div>
             <p className="muted">在左侧「版本与布局」可以切换其他版本，或点击「回到当前草稿」继续编辑。</p>
           </section>}
-          <section className="workspace-heading">
-            <div><h1>{revision ? '历史计划 v' + revision.revision : readonly ? '历史计划' : view === 'canvas' ? '工作流画布' : '任务规划'}</h1>
+          {view !== 'workflow' && <section className="workspace-heading">
+            <div><h1>{revision ? '历史计划 v' + revision.revision : readonly ? '历史计划' : view === 'canvas' ? '任务画布' : '任务规划'}</h1>
               <p className="muted">{revision ? '服务端已保存版本 · 只读预览'
                 : readonly ? '历史仅供查看和导出' : '从后端工作区发起规划，或手动编辑任务'}</p></div>
             <div className="actions">
@@ -556,19 +559,23 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
               {readonly && !revision && spec && ready && <button onClick={() => downloadJson('design-spec.json', normalizeContractText(spec))}>导出快照规格</button>}
               {!readonly && view === 'list' && plan.tasks.length > 0 && <button className="primary" onClick={addTask} disabled={plan.tasks.length >= 100}>手动创建任务</button>}
             </div>
-          </section>
+          </section>}
           <div className="plan-bar">
             <div className="switcher" role="group" aria-label="计划视图">
               <button aria-pressed={view === 'list'} onClick={() => { setLocateRequest(null); setView('list'); }}>任务列表</button>
-              <button aria-pressed={view === 'canvas'} onClick={() => { setLocateRequest(null); setView('canvas'); }}>工作流</button>
+              <button aria-pressed={view === 'canvas'} onClick={() => { setLocateRequest(null); setView('canvas'); }}>任务画布</button>
+              <button aria-pressed={view === 'workflow'} disabled={readonly} onClick={() => { setLocateRequest(null); setView('workflow'); }}>工作流</button>
             </div>
             {view === 'canvas' && plan.tasks.length > 0 && <button className="navigator-toggle" aria-pressed={showNavigator} onClick={() => setShowNavigator(!showNavigator)}>任务索引</button>}
-            {state !== 'NO_PLAN' && <span className={'badge ' + state.toLowerCase()}>{stateLabels[state]}</span>}
-            {derived && <span className="badge server" title="来自服务端编排结果">服务端编排</span>}
-            {source && !revision && <span className="badge" title={source}>{sourceLabels[source]}</span>}
-            {plan.tasks.length > 0 && <span className="muted">{plan.tasks.length} 项任务</span>}
-            {!readonly && plan.tasks.length > 0 && <button className="reorchestrate" onClick={reorchestrate} disabled={!localAssessment.result || !ready}>重新编排</button>}
+            {view !== 'workflow' && <>
+              {state !== 'NO_PLAN' && <span className={'badge ' + state.toLowerCase()}>{stateLabels[state]}</span>}
+              {derived && <span className="badge server" title="来自服务端编排结果">服务端编排</span>}
+              {source && !revision && <span className="badge" title={source}>{sourceLabels[source]}</span>}
+              {plan.tasks.length > 0 && <span className="muted">{plan.tasks.length} 项任务</span>}
+              {!readonly && plan.tasks.length > 0 && <button className="reorchestrate" onClick={reorchestrate} disabled={!localAssessment.result || !ready}>重新编排</button>}
+            </>}
           </div>
+          {view === 'workflow' ? <WorkflowPanel projectId={project.id} theme={theme} notice={notice} /> : <>
           {!readonly && plan.blocking_questions.length > 0 && <section className="panel form-panel">
             <h3>待处理问题</h3>
             <p className="muted">处理后可移除对应条目，再重新编排。</p>
@@ -616,6 +623,7 @@ function ProjectView({ project, theme, update, removeHistory, notice, sidebar }:
             </div>}
           </div>
           {current && <BatchPanel result={current} tasks={plan.tasks} select={select} />}
+          </>}
         </>}
     </WorkspaceColumns>
   </div>;

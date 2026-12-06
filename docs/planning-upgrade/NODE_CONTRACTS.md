@@ -404,4 +404,5 @@ PlanEdge { source_node_id, target_node_id, source_port?, target_port? }
 `deterministic`/`test` 带这两个字段返回 422 `PLAN_MODE_UNSUPPORTED`，前端保留上一版供对比与恢复。
 
 应用（`POST /projects/{id}/workflow-plan-drafts/apply`）要求 `validation_report.valid=true` 才落库；
-同一草案重复应用返回 422 `DUPLICATE_ID`，客户端不能指定 `workflow_id`。
+同一份草案重复应用幂等返回既有草稿；同一计划版本、同一类型已有另一份草稿时用新草案覆盖它，
+沿用草稿 ID 与冻结版本历史。客户端不能指定 `workflow_id`。

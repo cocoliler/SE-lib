@@ -299,7 +299,7 @@ def test_generate_test_mode_uses_fixture_engine(tmp_path) -> None:
     assert response.json()["validation_report"]["valid"] is True
 
 
-def test_apply_draft_persists_once(client) -> None:
+def test_apply_draft_is_idempotent_for_same_draft(client) -> None:
     project, _, revision_id = project_with_plan(client, plan_node_many(9))
     generated = client.post(
         f"/api/v1/projects/{project['id']}/workflow-plans",
@@ -319,12 +319,65 @@ def test_apply_draft_persists_once(client) -> None:
     assert len(workflow["definition"]["modules"]) == 3
     assert client.get(f"/api/v1/workflows/{workflow['id']}").status_code == 200
 
+    # 同一份草案再应用一次：直接返回既有草稿，不再报「已经应用过」或占用新版本。
     again = client.post(
         f"/api/v1/projects/{project['id']}/workflow-plan-drafts/apply",
         json={"plan_revision_id": revision_id, "draft": draft},
     )
-    assert again.status_code == 422, again.text
-    assert again.json()["error"]["issues"][0]["code"] == "DUPLICATE_ID"
+    assert again.status_code == 201, again.text
+    assert again.json()["id"] == workflow["id"]
+    assert again.json()["revision"] == 1
+
+
+def test_apply_draft_overwrites_existing_draft_for_same_plan(client) -> None:
+    project, _, revision_id = project_with_plan(client, plan_node_many(9))
+    generated = client.post(
+        f"/api/v1/projects/{project['id']}/workflow-plans",
+        json={"plan_revision_id": revision_id, "mode": "deterministic"},
+    )
+    assert generated.status_code == 200, generated.text
+    draft = generated.json()["draft"]
+
+    first = client.post(
+        f"/api/v1/projects/{project['id']}/workflow-plan-drafts/apply",
+        json={"plan_revision_id": revision_id, "draft": draft},
+    )
+    assert first.status_code == 201, first.text
+    workflow = first.json()
+
+    frozen = client.post(
+        f"/api/v1/workflows/{workflow['id']}/versions",
+        json={"expected_revision": workflow["revision"], "name": "v1 冻结"},
+    )
+    assert frozen.status_code == 201, frozen.text
+
+    # 同一计划版本生成了一份不同的草案：应用时覆盖既有草稿，不新建第二份。
+    changed = {**draft, "module_plan": [dict(module) for module in draft["module_plan"]]}
+    changed["module_plan"][0]["name"] = "设计阶段改"
+    before = client.get(f"/api/v1/workflows/{workflow['id']}").json()["revision"]
+    second = client.post(
+        f"/api/v1/projects/{project['id']}/workflow-plan-drafts/apply",
+        json={"plan_revision_id": revision_id, "draft": changed},
+    )
+
+    assert second.status_code == 201, second.text
+    overwritten = second.json()
+    assert overwritten["id"] == workflow["id"]
+    assert overwritten["revision"] == before + 1
+    assert overwritten["definition"]["modules"][0]["name"] == "设计阶段改"
+
+    # 覆盖后再应用同一份草案：内容一致，不再占用新版本。
+    repeated = client.post(
+        f"/api/v1/projects/{project['id']}/workflow-plan-drafts/apply",
+        json={"plan_revision_id": revision_id, "draft": changed},
+    )
+    assert repeated.status_code == 201, repeated.text
+    assert repeated.json()["revision"] == overwritten["revision"]
+
+    # 冻结版本挂在同一个 workflow_id 上，覆盖草稿不会丢历史。
+    versions = client.get(f"/api/v1/workflows/{workflow['id']}/versions")
+    assert versions.status_code == 200, versions.text
+    assert [item["name"] for item in versions.json()["items"]] == ["v1 冻结"]
 
 
 def test_apply_draft_as_application_runtime(client) -> None:

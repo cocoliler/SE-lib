@@ -39,7 +39,7 @@ scope 为 HTTP 方法+资源路径。GET 不产生新版本。无用户鉴权系
 | POST /workflow-definitions/validate | {definition,requirement_ids?} | 200 WorkflowValidationReport；不落库、不读库 |
 | POST /projects/{id}/workflow-plan-drafts/preview | {plan_revision_id?,workflow_type=software_development,draft:WorkflowPlanDraft} | 200 {draft,definition,validation_report}；展开草案并校验，不落库、不占 revision；含 task 节点时必须提供计划版本；非 task 节点缺 `config_schema.required` 字段时 422，`issues[].path` 指向 `/draft/nodes/{i}/config/{field}` |
 | POST /projects/{id}/workflow-plans | {plan_revision_id,mode=deterministic|test|real,fixture_id?,instruction?,previous_draft?,feedback?,workflow_type=software_development,max_inline_tasks,max_module_tasks} | 200 同上；deterministic 不调模型，test 读 fixture，real 走分层生成（骨架 → 类型 → 配置），逐层最多修复 1 次，展开后校验不通过再做一次定点修复（只改被点名的节点与边）；模型失败返回 502 MODEL_FAILED；带 `previous_draft`+`feedback` 的 modify 仅 real 支持，其余模式 422 PLAN_MODE_UNSUPPORTED |
-| POST /projects/{id}/workflow-plan-drafts/apply | {plan_revision_id,draft,name?,workflow_type=software_development} | 201 WorkflowDraft；校验通过才落库，同一草案同类型重复应用 422 DUPLICATE_ID；不同类型可各应用一次 |
+| POST /projects/{id}/workflow-plan-drafts/apply | {plan_revision_id,draft,name?,workflow_type=software_development} | 201 WorkflowDraft；校验通过才落库。同一份草案重复应用幂等返回既有草稿；同一计划版本、同一类型已有另一份草稿时用新草案覆盖它（沿用草稿 ID 与冻结版本历史）；不同类型可各应用一次 |
 | POST /workflows/{id}/versions | {expected_revision,name?} | 201 WorkflowVersion；需 config_complete，同版本重复冻结幂等 |
 | GET /workflows/{id}/versions | ?limit&cursor | 200 {items:WorkflowVersionSummary[],next_cursor} |
 | GET /workflow-versions/{id} | 无 | 200 WorkflowVersion（定义 + 校验报告，只读） |
